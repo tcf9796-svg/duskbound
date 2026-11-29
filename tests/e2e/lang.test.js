@@ -1,5 +1,5 @@
 // Switching language during a run: the 🌐 button on the pause screen (solo, desktop and touch) and on the co-op
-// Voice & sound screen. The run keeps going, the choice is saved, and the overlay and HUD redraw in the new language.
+// pause screen. The run keeps going, the choice is saved, and the overlay and HUD redraw in the new language.
 // Run: sh build.sh <peerjs.min.js> && node tests/e2e/lang.test.js
 const { launch, checker } = require('./harness');
 (async () => {
@@ -33,10 +33,10 @@ const { launch, checker } = require('./harness');
   const G = await H.player('Gus'), Ho = await H.player('Hal');
   await H.hostAndJoin(Ho, G); await Ho.click('#start'); await G.waitForFunction(() => game.state === 'play' && me, null, { timeout: 15000 });
   await G.keyboard.press('p'); await G.waitForTimeout(300);
-  ok(await G.evaluate(() => !!$('plang')), 'co-op: Voice & sound screen has the language button');
+  ok(await G.evaluate(() => !!$('plang')), 'co-op: the shared pause screen has the language button');
   const was = await G.evaluate(() => LANG);
   await G.click('#plang'); await G.waitForTimeout(300);
-  ok(await G.evaluate(w => LANG !== w && !!$('vback') && game.state === 'play' && !game.over, was), 'co-op: switched, panel redrawn, still in the run');
+  ok(await G.evaluate(w => LANG !== w && !!$('res') && game.paused && game.state === 'play' && !game.over, was), 'co-op: switched, pause screen redrawn, still in the run');
   ok(await Ho.evaluate(() => game.state === 'play' && players.length === 2), 'host unaffected');
   const errs = H.pages.flatMap(p => p.errors || []); ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
   await H.close(); process.exit(ok.done() ? 1 : 0);
