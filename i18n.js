@@ -29,7 +29,7 @@ const ZH = {
   '<b>Trait</b> — Moonlit: +15% crit and speed at night': '<b>特性</b> — 月照：夜晚暴擊率與速度 +15%',
   'Twin Cuts': '雙刃斬', 'Blade Fan': '刃扇', 'Flit': '掠影', 'Eclipse': '月蝕',
   // boons
-  'Keen Edge': '銳刃', '+15% damage.': '傷害 +15%。',
+  'Vigor': '活力', '+5 maximum health.': '最大生命 +5。', 'Mending': '療癒', 'Heal 50 health.': '回復 50 生命。', 'Warding': '護佑', 'Gain a 30 shield that lasts until broken.': '獲得 30 點護盾，直到被擊破為止。', 'Keen Edge': '銳刃', '+15% damage.': '傷害 +15%。',
   'Quick Hands': '快手', '+12% attack speed.': '攻擊速度 +12%。',
   'Fleet Foot': '疾足', '+8% movement speed.': '移動速度 +8%。',
   'Hearty': '強健', '+25 max health and heal 25.': '最大生命 +25，並回復 25。',

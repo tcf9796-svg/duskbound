@@ -926,10 +926,11 @@ function interact(p) {
   }
 }
 function rollChoice(p) {
-  const pool = TALENTS.filter(t => (!t.hero || t.hero === p.hero) && !(t.dash && HEROES[p.hero].alt) && (p.talents[t.id] || 0) < t.max);
-  if (!pool.length) { p.pending = 0; p.gold += 30; return; }
+  const pool = TALENTS.filter(t => !t.filler && (!t.hero || t.hero === p.hero) && !(t.dash && HEROES[p.hero].alt) && (p.talents[t.id] || 0) < t.max);
   const list = [];
   while (list.length < 3 && pool.length) { const w = pool.map(t => t.hero ? 2 : 1), tot = w.reduce((a, b) => a + b, 0); let r = rand(tot), i = 0; while (i < w.length - 1 && r > w[i]) r -= w[i++]; list.push(pool.splice(i, 1)[0]); }
+  // boons all (or nearly) maxed: the rest of the cards are +5 max health / heal 50 / 30 shield
+  for (const t of TALENTS.filter(t => t.filler)) if (list.length < 3) list.push(t);
   p.choice = list; p.choiceSeq++;
 }
 // ---------- character unlocks ----------
@@ -1002,7 +1003,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v9-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v10-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };
@@ -1895,7 +1896,7 @@ function showProfile(extra) {
   }).join('<br>');
   const ups = Object.entries(P.upgrades).filter(([, v]) => v > 0).map(([k, v]) => T(UPGRADES[k].name) + ' +' + v + UPGRADES[k].unit);
   h += '<br><b>' + L('Upgrades', '強化') + '</b> ' + (ups.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>');
-  const tal = Object.keys(P.talents).filter(k => P.talents[k] > 0).map(k => T((TALENTS.find(t => t.id === k) || { name: k }).name));
+  const tal = Object.keys(P.talents).filter(k => P.talents[k] > 0 && !(TALENTS.find(t => t.id === k) || {}).filler).map(k => T((TALENTS.find(t => t.id === k) || { name: k }).name));
   h += '<br><b>' + L('Starting talents', '初始天賦') + '</b> ' + (tal.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>');
   const rec = P.rewards.slice(-6).reverse();
   h += '<br><b>' + L('Recent chapter rewards', '最近的章節獎勵') + '</b><br>' + (rec.length ? rec.map(r => T('Chapter ' + r.chapter) + ' · ' + T(DIFF(r.diff).name) + ': ' + rar(r.rarity) + (r.item ? ' — ' + T(itemLabel(r.item)) : '')).join('<br>') : '<i>' + L('none yet', '尚無') + '</i>');
@@ -1968,7 +1969,7 @@ function syncChoice() {
   if (key === shownChoice) return; shownChoice = key;
   if (!on) { choiceEl.className = 'hidden'; choiceEl.innerHTML = ''; return; }
   let h = '<h2>' + esc(T(me.choiceTitle || 'Choose')) + '</h2><div class="cards">';
-  me.choice.forEach((t, i) => { const rk = me.talents[t.id] || 0; h += '<div class="card" data-i="' + i + '"><span class="key">' + (i + 1) + '</span><div class="tag"' + (t.hero ? ' style="color:' + HEROES[t.hero].color + '"' : '') + '>' + T(t.hero ? HEROES[t.hero].name : 'Boon') + '</div><h3>' + T(t.name) + '</h3><p>' + T(t.desc) + '</p><div class="pips">' + '●'.repeat(rk + 1) + '○'.repeat(Math.max(0, t.max - rk - 1)) + '</div></div>'; });
+  me.choice.forEach((t, i) => { const rk = me.talents[t.id] || 0; h += '<div class="card" data-i="' + i + '"><span class="key">' + (i + 1) + '</span><div class="tag"' + (t.hero ? ' style="color:' + HEROES[t.hero].color + '"' : '') + '>' + T(t.hero ? HEROES[t.hero].name : 'Boon') + '</div><h3>' + T(t.name) + '</h3><p>' + T(t.desc) + '</p>' + (t.filler ? '' : '<div class="pips">' + '●'.repeat(rk + 1) + '○'.repeat(Math.max(0, t.max - rk - 1)) + '</div>') + '</div>'; });
   choiceEl.className = net.mode === 'solo' ? 'solo' : 'coop'; choiceEl.innerHTML = h + '</div>';
   choiceEl.querySelectorAll('.card').forEach(cd => onTap(cd, () => chooseTalent(+cd.dataset.i)));
 }
