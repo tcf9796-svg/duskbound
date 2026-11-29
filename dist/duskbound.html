@@ -251,7 +251,9 @@ const PAL = [
   { name: 'The Ashen Reach', base: '#43322f', spk: ['#54403a', '#352624', '#6a4a3c'], tree: ['#251a1a', '#472823', '#70392a'], rock: '#7a6c62' },
   // Chapters 4-5: PLACEHOLDER biomes. New palettes only; they reuse the existing enemies and the Gloam Stag boss.
   { name: 'The Storm Heights', placeholder: true, base: '#2e3148', spk: ['#3b3f5c', '#232638', '#4b4f72'], tree: ['#1d2033', '#2f3350', '#4a4f78'], rock: '#8a8fa8' },
-  { name: 'The Ember Court', placeholder: true, base: '#46261f', spk: ['#5a3026', '#331a15', '#6e3a28'], tree: ['#2a1410', '#4a2218', '#7a3420'], rock: '#7a6258' }
+  { name: 'The Ember Court', placeholder: true, base: '#46261f', spk: ['#5a3026', '#331a15', '#6e3a28'], tree: ['#2a1410', '#4a2218', '#7a3420'], rock: '#7a6258' },
+  // Hidden Chapter 6 (Inferno, after Nezha): Meow Meow's den
+  { name: 'The Moonlit Den', base: '#2a2640', spk: ['#363152', '#211d33', '#46406a'], tree: ['#1a1730', '#2c2850', '#4a4278'], rock: '#9a94b8' }
 ];
 const DAY = 65, NIGHT = 45, CYCLE = DAY + NIGHT, DAYS = 3, TOTAL = CYCLE * DAYS;
 // Unsealing the boss early: a living player must stand inside the altar ring (UNSEAL_RADIUS) for UNSEAL_TIME seconds.
@@ -479,6 +481,10 @@ const ZH = {
   "The Colossus Splits": "巨像分裂",
   "The Masks Take Flight": "雷面離體",
   "Lotus Ascension": "蓮花升騰",
+  // hidden boss (Chapter 6, Inferno)
+  "Meow Meow": "喵喵", "the Nine-Lived": "九命之貓", "Moon": "月", "Night Prowler": "夜行獵手", "The Ninth Life": "第九條命",
+  "Pounce": "飛撲", "Claw Flurry": "連環貓爪", "Yarn Tumble": "毛線球亂滾", "Hairball Barrage": "毛球轟炸", "Midnight Yowl": "午夜嚎叫", "Zoomies": "暴衝", "Nine Lives Nova": "九命新星",
+  "The Moonlit Den": "月光貓窩", "Hidden chapter": "隱藏章節", "Lives": "生命", "Meow Meow defeated": "擊敗喵喵", "Hidden boss · Inferno": "隱藏首領 · 煉獄",
   "Branch Hammer": "枝錘",
   "Root Pursuit": "追根",
   "Vine Prison": "藤牢",
@@ -555,7 +561,7 @@ const ZH = {
 // Text built from parts: [English pattern, Chinese template using $1, $2...]
 const ZH_RX = [
   [/^Day (\d+)$/, '第 $1 天'], [/^Level (\d+)$/, '等級 $1'], [/^Chapter (\d+)$/, '第 $1 章'], [/^(\d+) remaining$/, '剩餘 $1'],
-  [/^Buy a boon — (\d+) gold$/, '購買祝福 — $1 金幣'], [/^(.+) has fallen$/, '$1 倒下了'], [/^(.+) is back up$/, '$1 重新站起來了'],
+  [/^Buy a boon — (\d+) gold$/, '購買祝福 — $1 金幣'], [/^A life lost — (\d+) left$/, '失去一條命 — 還剩 $1 條'], [/^(.+) has fallen$/, '$1 倒下了'], [/^(.+) is back up$/, '$1 重新站起來了'],
   [/^(.+) left the party$/, '$1 離開了隊伍'], [/^Stand in the ring for (\d+(?:\.\d+)?) s to unseal (.+)$/, '站在法陣中 $1 秒即可解封$2'], [/^Blocked · root (\d+)$/, '格擋 · 深根 $1'], [/^Deep Roots ×(\d+)$/, '深根 ×$1'], [/^Character: (.+)$/, '角色：$1'], [/^(Green|Blue|Purple|Yellow|Red) reward$/, '$1獎勵'], [/^(.+) unlocked$/, '已解鎖$1'], [/^Campaign cleared on (.+)$/, '已通關$1難度'],
   [/^Weapon: (.+)$/, '武器：$1'], [/^Starting talent: (.+)$/, '初始天賦：$1'], [/^Upgrade: (.+?) (\+\d+%?)$/, '強化：$1 $2'], [/^Chapter (\d+) \(preview\)$/, '第 $1 章（預覽）'],
   [/^(.+)'s place was released$/, '$1 的位置已釋出'], [/^They can rejoin with room code (\S+) within (\d+) min$/, '可在 $2 分鐘內用房間代碼 $1 重新加入'], [/^(.+) lost connection$/, '$1 連線中斷'], [/^(.+) rejoined the party$/, '$1 重新加入了隊伍'],
@@ -717,7 +723,7 @@ const heroId = h => RENAMED_HEROES[h] || h;
 const itemId = it => typeof it === 'string' && it.startsWith('c:') ? 'c:' + heroId(it.slice(2)) : it;
 function newProfile() {
   return { v: PROFILE_VERSION, id: 'p_' + randId(20), created: Date.now(), unlocked: ['normal'], cleared: {}, characters: ['bramble', 'wick', 'vesper'],
-    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {} };
+    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {}, meow: 0 };
 }
 // Repairs anything missing or invalid, so an old or hand-edited save can't break the game.
 function sanitizeProfile(p) {
@@ -732,6 +738,7 @@ function sanitizeProfile(p) {
   for (const [h0, w] of Object.entries(p.equipped || {})) { const h = heroId(h0); if (WEAPONS[w] && WEAPONS[w].hero === h && out.weapons.includes(w)) out.equipped[h] = w; }
   for (const [k, v] of Object.entries(p.upgrades || {})) if (UPGRADES[k]) out.upgrades[k] = Math.max(0, Math.min(UPGRADES[k].cap, Number(v) || 0));
   for (const [k, v] of Object.entries(p.talents || {})) if (typeof TALENTS === 'undefined' || TALENTS.some(t => t.id === k)) out.talents[k] = Math.max(0, Math.min(START_TALENT_CAP, v | 0));
+  out.meow = Math.max(0, Math.min(99999, Number(p.meow) | 0)); // hidden boss defeats
   out.rewards = (Array.isArray(p.rewards) ? p.rewards : []).slice(-60).map(r => r && r.item && RENAMED_HEROES[String(r.item).slice(2)] ? { ...r, item: itemId(r.item) } : r);
   if (p.claims && typeof p.claims === 'object') for (const k of Object.keys(p.claims).slice(-500)) out.claims[k] = 1;
   clearHeroes(out);
@@ -763,7 +770,7 @@ function mergeProfiles(local, remote) {
   // the reward history only keeps 60 entries, so never end below what this device already had
   for (const [k, v] of Object.entries(a.upgrades)) out.upgrades[k] = Math.max(out.upgrades[k] || 0, v);
   for (const [h, w] of Object.entries(a.equipped)) if (!out.equipped[h]) out.equipped[h] = w;
-  out.created = Math.min(out.created, a.created);
+  out.created = Math.min(out.created, a.created); out.meow = Math.max(out.meow || 0, a.meow || 0);
   return sanitizeProfile(out);
 }
 
@@ -800,6 +807,11 @@ function recordCampaignClear(prof, diff, runId) {
   const next = DIFFICULTIES[i + 1];
   if (next && !prof.unlocked.includes(next.id)) { prof.unlocked.push(next.id); return next.id; }
   return null;
+}
+// Hidden boss: Meow Meow defeated (hidden Chapter 6 of an Inferno run). Once per run.
+function recordMeow(prof, runId) {
+  const claim = 'meow:' + runId; if (!runId || prof.claims[claim]) return false;
+  prof.claims[claim] = 1; prof.meow = (prof.meow || 0) + 1; return true;
 }
 const highestUnlocked = prof => DIFFICULTIES.filter(d => prof.unlocked.includes(d.id)).pop().id;
 
@@ -842,7 +854,7 @@ function itemLabel(item) {
   if (k === 'c') return 'Character: ' + (typeof HEROES !== 'undefined' && HEROES[a] ? HEROES[a].name : a);
   return item;
 }
-if (typeof module !== 'undefined') module.exports = { mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
+if (typeof module !== 'undefined') module.exports = { recordMeow, mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
   checkOdds, rarityFor, rollRarity, rollReward, itemAvailable, newProfile, sanitizeProfile, loadProfile, saveProfile, grantReward, recordCampaignClear, highestUnlocked,
   loadoutOf, sanitizeLoadout, applyLoadout, exportProfile, importProfile, itemLabel, ODDS_TOTAL };
 </script>
@@ -1333,7 +1345,11 @@ const BOSSES = [
   { id: 'raivolt', element: 'Lightning', name: 'Raivolt', title: 'the Storm Sovereign', hp: 6000, dmg: 35, spd: 120, r: 54, gap: [1.2, 1.8], rec: 1.1, color: '#b98cff',
     phase2: 'The Masks Take Flight', rods: 3, mask: { hp: 0.07, n: 3, armorPer: 0.2, beamEvery: 2.6, maxBeams: 2 } },
   { id: 'nezha', element: 'Fire', name: 'Nezha', title: 'the Blazing Lotus Prince', hp: 8000, dmg: 40, spd: 150, r: 44, gap: [1.0, 1.5], rec: 1.3, color: '#ff7a3d',
-    phase2: 'Lotus Ascension', braziers: 4, relight: 15 }
+    phase2: 'Lotus Ascension', braziers: 4, relight: 15 },
+  // Hidden Chapter 6 (Inferno only, after Nezha): the hardest boss. hp is PER LIFE; she has nine. Phases by lives left:
+  // 9-7 phase 1, 6-4 phase 2 (phaseAt[0]), 3-1 phase 3 (phaseAt[1]). gapMul / recMul: pause and recovery x per phase.
+  { id: 'meowmeow', hidden: true, element: 'Moon', name: 'Meow Meow', title: 'the Nine-Lived', hp: 1700, lives: 9, dmg: 46, spd: 175, r: 46, gap: [0.9, 1.3], rec: 1.0, color: '#f4f0ff',
+    phaseAt: [6, 3], gapMul: [1, 0.82, 0.66], recMul: [1, 0.9, 0.8], phase2: 'Night Prowler', phase3: 'The Ninth Life' }
 ];
 const bossCfg = ch => BOSSES[Math.max(0, Math.min(BOSSES.length - 1, (ch || 1) - 1))];
 
@@ -1427,7 +1443,7 @@ function makeBoss(e) {
   e.hp = e.maxHp = bossHp(C.hp);
   e.dmg = C.dmg * DIFF(game.diff).dmg * partyMul(PARTY_SCALE.dmgPerExtra);
   e.phase = 1; e.armor = C.armor || 0; e.state = 'chase'; e.t = 2.5; e.script = null; e.last = '';
-  e.healed = 0; e.waves = 0; e.lastSum = 0; e.breakT = 0; e.hidden = false;
+  e.healed = 0; e.waves = 0; e.lastSum = 0; e.breakT = 0; e.hidden = false; e.lives = C.lives || 1;
   game.arena = { x: e.x, y: e.y };
   const A = game.arena;
   if (C.id === 'gorath') for (let i = 0; i < C.pillar.n; i++) { const q = arenaPoint(A.x, A.y, 180, 420); spawnSummon('pillar', q.x, q.y, 1, { invuln: true, anchor: true }); }
@@ -1480,6 +1496,32 @@ function atk(b, name, tg) {
     case 'lotus': { const N = 8, safe0 = randi(0, N - 1), s = [];
       for (let w = 0; w < (P2 ? 4 : 3); w++) s.push([w * 1.25, () => { const safe = (safe0 + w) % N; for (let i = 0; i < N; i++) if (i !== safe) addHz({ k: 'petal', x: b.x, y: b.y, a: i * TAU / N, r: 460, r0: 40, w: TAU / N / 2, tel: 1.0, act: 0.15, dmg: D * 1.0, col: 5 }); }]);
       s.push([(P2 ? 4 : 3) * 1.25 + 0.4, () => { }]); b.still = (P2 ? 4 : 3) * 1.25 + 1.2; return s; }
+    // ----- Meow Meow (hidden)
+    case 'pounce': { const n = b.phase >= 2 ? 2 : 1, tel = b.phase === 3 ? 0.55 : 0.7, s = []; let t0 = 0; // (the script clock waits while she dashes)
+      for (let i = 0; i < n; i++) {
+        s.push([t0, () => { b.face = angTo(b, tg); addHz({ k: 'line', x: b.x, y: b.y, a: b.face, r: 560, w: b.r, tel, act: 0, col: 6 }); }]);
+        s.push([t0 + tel, () => { b.dash = { a: b.face, v: 900, t: 0.62, dmg: D * 1.2, hit: new Set() }; sfx('dash', b); }]);
+        s.push([t0 + tel + 0.01, () => { addHz({ k: 'circ', x: b.x, y: b.y, r: 85, tel: 0.6, act: 0.1, dmg: D * 0.8, col: 6 }); }]); // lands: paws slam
+        t0 += tel + 0.7;
+      }
+      s.push([t0 + 0.2, () => { }]); return s; }
+    case 'swipe': { const n = 2 + b.phase, s = [];
+      for (let i = 0; i < n; i++) s.push([i * 0.45, () => { b.face = angTo(b, tg); addHz({ k: 'cone', x: b.x, y: b.y, a: b.face + (i % 2 ? 0.25 : -0.25), r: 200, w: 0.85, tel: 0.5, act: 0.12, dmg: D * 0.8, col: 6 }); }]);
+      s.push([n * 0.45 + 0.4, () => { }]); return s; }
+    case 'yarn': return [[0, () => { const n = 1 + b.phase; for (let i = 0; i < n; i++) { const q = alive()[i % alive().length] || tg, a = rand(TAU), sx = q.x - Math.cos(a) * 520, sy = q.y - Math.sin(a) * 520; addHz({ k: 'runner', x: sx, y: sy, a, r: 1040, w: 36, s: 0, v: 560, tel: 1.0 + i * 0.4, act: 2, dmg: D * 0.9, col: 6 }); } sfx('warn', b); }], [1.4, () => { }]];
+    case 'hairball': return [[0, () => { const extra = (b.phase - 1) * 2; for (const q of alive()) addHz({ k: 'circ', x: q.x, y: q.y, r: 78, tel: 1.0, act: 0.1, dmg: D * 1.0, col: 6, onStart: h => { burst(h.x, h.y, '#cfc6b8', 14, 240, 5); sfx('boom', h); } });
+      for (let i = 0; i < extra; i++) { const q = pick(alive()) || tg, a = rand(TAU), d = rand(120, 240); addHz({ k: 'circ', x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, r: 78, tel: 1.15 + i * 0.12, act: 0.1, dmg: D * 1.0, col: 6 }); } }], [1.5, () => { }]];
+    case 'yowl': return [[0, () => { sfx('boss', b); for (let i = 0; i < b.phase; i++) addHz({ k: 'shock', x: b.x, y: b.y, r0: 70, s: 0, v: 260, w: 16, tel: 0.7 + i * 0.85, act: 1.8, dmg: D * 0.8, g: (o => [0, 1, 2].map(j => o + j * TAU / 3))(rand(TAU)), gw: 0.4, col: 6 }); }], [0.9 + 0.85 * b.phase, () => { }]];
+    case 'zoomies': { const n = b.phase === 3 ? 4 : 3, s = []; let t0 = 0;
+      for (let i = 0; i < n; i++) {
+        s.push([t0, () => { const q = pick(alive()) || tg; b.face = angTo(b, { x: q.x + rand(-60, 60), y: q.y + rand(-60, 60) }); addHz({ k: 'line', x: b.x, y: b.y, a: b.face, r: 500, w: b.r, tel: 0.55, act: 0, col: 6 }); }]);
+        s.push([t0 + 0.55, () => { b.dash = { a: b.face, v: 1000, t: 0.5, dmg: D * 1.0, hit: new Set() }; sfx('dash', b); }]);
+        t0 += 0.57;
+      }
+      s.push([t0 + 0.5, () => { }]); return s; }
+    case 'nova': { const N = 9, safe0 = randi(0, N - 1), dir = Math.random() < 0.5 ? 1 : -1, s = [];
+      for (let w = 0; w < 3; w++) s.push([w * 1.2, () => { const safe = (safe0 + dir * w + N) % N; for (let i = 0; i < N; i++) if (i !== safe) addHz({ k: 'petal', x: b.x, y: b.y, a: i * TAU / N, r: 480, r0: 40, w: TAU / N / 2, tel: 1.0, act: 0.15, dmg: D * 1.0, col: 6 }); }]);
+      s.push([3 * 1.2 + 0.4, () => { }]); b.still = 3 * 1.2 + 1.2; return s; }
   }
   return [[0, () => { }]];
 }
@@ -1489,14 +1531,30 @@ function ringThrow(b, tg, D) { const a = angTo(b, tg); addHz({ k: 'line', x: b.x
 // Shown above the boss when an attack starts (readability, and the names from the design).
 const ATK_NAMES = { hammer: 'Branch Hammer', roots: 'Root Pursuit', prison: 'Vine Prison', thorns: 'Thorn Volley', trident: 'Trident Breaker', tidal: 'Tidal Crossing', whirlpool: 'Whirlpool Prison',
   judgment: "Ocean's Judgment", seahorse: 'Sea-horse Charge', boulders: 'Boulder Throw', seismic: 'Seismic Slam', charge: 'Colossus Charge', sweep: 'Storm Sweep', marks: 'Lightning Mark', chain: 'Chain Lightning',
-  spear: 'Fire-Tipped Spear', wheels: 'Wind-Fire Wheels', ring: 'Universe Ring', sash: 'Red Sash', lotus: 'Blazing Lotus' };
+  spear: 'Fire-Tipped Spear', wheels: 'Wind-Fire Wheels', ring: 'Universe Ring', sash: 'Red Sash', lotus: 'Blazing Lotus',
+  pounce: 'Pounce', swipe: 'Claw Flurry', yarn: 'Yarn Tumble', hairball: 'Hairball Barrage', yowl: 'Midnight Yowl', zoomies: 'Zoomies', nova: 'Nine Lives Nova' };
 const ATTACKS = {
   elderoot: [['hammer', 'roots', 'prison', 'thorns'], ['hammer', 'roots', 'prison', 'thorns', 'hammer']],
   poseidon: [['trident', 'tidal', 'whirlpool', 'judgment'], ['trident', 'tidal', 'whirlpool', 'judgment', 'seahorse', 'seahorse']],
   gorath: [['boulders', 'seismic', 'charge', 'charge'], ['boulders', 'seismic', 'charge']],
   raivolt: [['sweep', 'marks', 'chain'], ['sweep', 'marks', 'chain', 'marks']],
-  nezha: [['spear', 'wheels', 'ring', 'sash', 'lotus'], ['spear', 'wheels', 'ring', 'sash', 'lotus', 'wheels']]
+  nezha: [['spear', 'wheels', 'ring', 'sash', 'lotus'], ['spear', 'wheels', 'ring', 'sash', 'lotus', 'wheels']],
+  meowmeow: [['pounce', 'swipe', 'yarn', 'hairball', 'yowl'], ['pounce', 'swipe', 'yarn', 'hairball', 'yowl', 'zoomies'], ['pounce', 'swipe', 'yarn', 'hairball', 'yowl', 'zoomies', 'nova', 'nova']]
 };
+// Phase multipliers for the pause between attacks and the recovery after one (Meow Meow has three phases).
+const gapMul = e => e.cfg.gapMul ? e.cfg.gapMul[e.phase - 1] : e.phase === 2 ? 0.75 : 1;
+const recMul = e => e.cfg.recMul ? e.cfg.recMul[e.phase - 1] : e.phase === 2 ? 0.85 : 1;
+// Nine lives: called instead of dying while lives remain. She lands on her feet (a telegraphed shockwave with gaps),
+// is untouchable for a moment, and comes back with a fresh life; phases change by lives left.
+function bossLoseLife(e) {
+  const C = e.cfg; e.lives--; e.hp = e.maxHp; e.script = null; e.dash = null; e.still = 0; e.poisT = 0;
+  e.state = 'b_tel'; e.t = 1.4; e.invuln = true; hazards = hazards.filter(h => h.tel <= 0); // pending warnings are cancelled
+  const ph = e.lives <= C.phaseAt[1] ? 3 : e.lives <= C.phaseAt[0] ? 2 : 1;
+  burst(e.x, e.y, '#f4f0ff', 36, 340, 6); sfx('boss', e); shake(12, e); ring(e.x, e.y, 160, '#ff9ad6');
+  if (ph !== e.phase) { e.phase = ph; e.r = C.r * (1 + 0.08 * (ph - 1)); banner(ph === 2 ? C.phase2 : C.phase3, C.name, 2.6); }
+  else banner('A life lost — ' + e.lives + ' left', C.name, 1.8);
+  addHz({ k: 'shock', x: e.x, y: e.y, r0: 60, s: 0, v: 260, w: 16, tel: 1.0, act: 1.6, dmg: e.dmg * 0.6, g: (o => [0, 1, 2].map(j => o + j * TAU / 3))(rand(TAU)), gw: 0.42, col: 6 });
+}
 
 // ---------- the boss brain (host only) ----------
 // Returns [mx, my] movement for this frame.
@@ -1507,7 +1565,7 @@ function bossThink(e, dt, p) {
   e.vuln = e.state === 'b_rec'; if (e.face !== undefined) e.a = e.face;
   bossArmor(e);
   // phase 2, exactly once
-  if (e.phase === 1 && e.hp < e.maxHp * BOSS_PHASE2) {
+  if (!C.lives && e.phase === 1 && e.hp < e.maxHp * BOSS_PHASE2) {
     e.phase = 2; e.script = null; e.dash = null; e.state = 'b_tel'; e.t = 1.6; e.invuln = true; e.r = C.r * 1.15;
     banner(C.phase2, C.name, 2.6); sfx('boss', e); shake(12, e); ring(e.x, e.y, 200, C.color);
     if (C.id === 'elderoot') e.lastSum = -99;
@@ -1533,11 +1591,11 @@ function bossThink(e, dt, p) {
     return [mx, my];
   }
   if (e.state === 'b_tel') { if ((e.t -= dt) <= 0) { e.invuln = false; e.state = 'chase'; e.t = 0.8; } return [0, 0]; }
-  if (e.state === 'b_rec') { if ((e.t -= dt) <= 0) { e.state = 'chase'; const g = C.gap; e.t = rand(g[0], g[1]) * (e.phase === 2 ? 0.75 : 1); } return [0, 0]; }
+  if (e.state === 'b_rec') { if ((e.t -= dt) <= 0) { e.state = 'chase'; const g = C.gap; e.t = rand(g[0], g[1]) * gapMul(e); } return [0, 0]; }
   if (e.script) {
     e.st += dt;
     while (e.script.length && e.script[0][0] <= e.st) { const [, f] = e.script.shift(); f(); }
-    if (!e.script.length) { e.script = null; e.state = 'b_rec'; e.t = C.rec * (e.phase === 2 ? 0.85 : 1); }
+    if (!e.script.length) { e.script = null; e.state = 'b_rec'; e.t = C.rec * recMul(e); }
     return [0, 0];
   }
   // chase and pick the next attack
@@ -1616,7 +1674,7 @@ function summonThink(e, dt, p) {
 function bossLinkHit(e, d) { if (!e.link) return false; const b = enemies.find(o => o.id === e.link && !o.dead); if (b) { b.hp -= d; b.flash = 0.1; if (b.hp <= 0) killEnemy(b, null); } return true; }
 
 // ---------- drawing ----------
-const HZCOL = ['220,60,255', '150,210,90', '90,190,255', '230,180,100', '200,150,255', '255,120,50'];
+const HZCOL = ['220,60,255', '150,210,90', '90,190,255', '230,180,100', '200,150,255', '255,120,50', '255,140,210'];
 function drawHazards(c) {
   for (const h of hazards) {
     const warn = h.tel > 0, rgb = HZCOL[h.col || 0], k = warn ? 1 - clamp(h.tel / (h.tmax || 1), 0, 1) : 1, pulse = 0.5 + 0.5 * Math.sin(game.t * 14);
@@ -1644,7 +1702,7 @@ function drawHazards(c) {
 const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier']);
 // Boss art: original, drawn in code, one design per chapter. (Placeholder-quality: simple shapes, no sprites yet.)
 function drawBossBody(c, e) {
-  const C = bossCfg(game.chapter), t = game.t + (e.ph || 0), P2 = game.boss && game.boss.phase === 2, fl = e.dir || 1, s = e.r / 50;
+  const C = bossCfg(game.chapter), t = game.t + (e.ph || 0), P2 = game.boss && game.boss.phase >= 2, P3 = game.boss && game.boss.phase === 3, fl = e.dir || 1, s = e.r / 50;
   if (game.boss && game.boss.hidden) return;
   c.save(); c.translate(e.x, e.y); c.scale(s, s);
   ell(c, 0, 40, 46, 14, 'rgba(0,0,0,.35)');
@@ -1697,6 +1755,29 @@ function drawBossBody(c, e) {
       c.strokeStyle = '#f3c84a'; c.lineWidth = 3; c.beginPath(); c.arc(0, -12 + bob, 9, 0.2, Math.PI - 0.2); c.stroke();
       c.save(); c.rotate(e.a || 0); c.strokeStyle = '#8a5a2a'; c.lineWidth = 3; c.beginPath(); c.moveTo(4, 0); c.lineTo(58, 0); c.stroke(); c.fillStyle = '#ffd27a'; c.beginPath(); c.moveTo(58, -5); c.lineTo(72, 0); c.lineTo(58, 5); c.fill();
       for (let i = 0; i < 4; i++) circ(c, 66 + rand(-4, 4), rand(-5, 5), rand(2, 5), 'rgba(255,' + randi(90, 180) + ',40,.7)'); c.restore();
+      break;
+    }
+    case 'meowmeow': { // a black-and-white tuxedo kitten: black ears and mask, white blaze and muzzle, pink nose, a tiny
+      // black spot by the mouth, black patches on the front legs, white paws. Phase 2: ghost tails; phase 3: moon aura.
+      if (P3) { const g = c.createRadialGradient(0, -6, 10, 0, -6, 70); g.addColorStop(0, 'rgba(255,150,220,.35)'); g.addColorStop(1, 'rgba(255,150,220,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -6, 70, 0, TAU); c.fill(); }
+      const tails = P3 ? 3 : P2 ? 2 : 1;
+      for (let i = 0; i < tails; i++) { const sw = Math.sin(t * 3 + i * 1.7) * 0.5, side = i % 2 ? -1 : 1; c.globalAlpha = i ? 0.35 : 1; c.strokeStyle = i ? '#b9a6ff' : '#141414'; c.lineWidth = 9; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(side * 14, 22); c.quadraticCurveTo(side * (38 + 8 * i), 24 + sw * 20, side * (34 + 10 * i), -6 + sw * 16 - i * 8); c.stroke(); c.globalAlpha = 1; }
+      ell(c, 0, 12 + bob * 0.5, 26, 22, '#f6f4ef'); // body
+      ell(c, -14, 8 + bob * 0.5, 9, 12, '#1a1a1a'); // back patch
+      for (const sx of [-1, 1]) { c.fillStyle = '#161616'; rr(c, sx * 11 - 6, 10 + bob * 0.5, 12, 18, 5); c.fill(); c.fillStyle = '#f6f4ef'; rr(c, sx * 11 - 7, 24, 14, 10, 5); c.fill(); c.fillStyle = '#e9a8b4'; for (let k = -1; k <= 1; k++) circ(c, sx * 11 + k * 3.5, 31, 1.4, '#e9a8b4'); }
+      const hy = -22 + bob;
+      for (const sx of [-1, 1]) { c.fillStyle = '#141414'; c.beginPath(); c.moveTo(sx * 6, hy - 14); c.lineTo(sx * 22, hy - 38); c.lineTo(sx * 22, hy - 6); c.fill(); c.fillStyle = '#d98a9a'; c.beginPath(); c.moveTo(sx * 10, hy - 14); c.lineTo(sx * 19, hy - 30); c.lineTo(sx * 19, hy - 10); c.fill(); }
+      circ(c, 0, hy, 22, '#141414'); // head: black mask
+      c.fillStyle = '#f6f4ef'; c.beginPath(); c.moveTo(-5, hy - 20); c.lineTo(5, hy - 20); c.lineTo(11, hy + 2); c.lineTo(-11, hy + 2); c.fill(); // white blaze
+      ell(c, 0, hy + 9, 16, 12, '#f6f4ef'); // muzzle and chin
+      const glow = P3 ? '#ff7ad0' : P2 ? '#e7d36a' : '#c9b46a';
+      for (const sx of [-1, 1]) { circ(c, sx * 9 + fl, hy - 3, 6.5, glow); ell(c, sx * 9 + fl * 1.5, hy - 3, P2 ? 1.8 : 4.2, 5.5, '#0c0c0c'); circ(c, sx * 9 + fl - 2, hy - 5, 1.5, '#fff'); }
+      c.fillStyle = '#f2a0b0'; c.beginPath(); c.moveTo(-4, hy + 4); c.lineTo(4, hy + 4); c.lineTo(0, hy + 8); c.fill(); // pink nose
+      c.strokeStyle = '#7a4a55'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, hy + 8); c.quadraticCurveTo(-4, hy + 13, -7, hy + 11); c.moveTo(0, hy + 8); c.quadraticCurveTo(4, hy + 13, 7, hy + 11); c.stroke();
+      circ(c, 7, hy + 9, 1.6, '#141414'); // the little spot by the mouth
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(3, hy + 12); c.lineTo(5, hy + 12); c.lineTo(4, hy + 15); c.fill(); // tiny fang
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1; for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(sx * 10, hy + 8 + k * 2); c.lineTo(sx * 30, hy + 4 + k * 5); c.stroke(); }
       break;
     }
   }
@@ -2467,7 +2548,9 @@ function shareTether(p, e, d) {
   for (const q of g.list) if (q !== e && !q.dead) { addFx({ kind: 'bolt', x: e.x, y: e.y, x2: q.x, y2: q.y, life: 0.15, max: 0.15, color: '#86f0cf' }); hitEnemy(p, q, d * 0.4, { flat: true, shared: true, proc: true, quiet: true, color: '#86f0cf' }); }
 }
 function killEnemy(e, p) {
-  if (e.dead) return; e.dead = true;
+  if (e.dead) return;
+  if (e.type === 'boss' && e.lives > 1) { bossLoseLife(e); return; } // Meow Meow: nine lives
+  e.dead = true;
   if (e.noDrop) { burst(e.x, e.y, '#d9c8a0', 14, 220, 4); sfx('die', e); return; } // boss arena objects: no loot, no kill credit, never end the chapter
   if (p) p.kills++;
   talentKill(e);
@@ -2795,7 +2878,7 @@ function update(dt) {
     }
   }
   if (net.mode === 'host' && net.away.size) expireAway();
-  if (game.winT > 0) { game.winT -= dt; if (game.winT <= 0) { game.over = game.chapter < CHAPTERS ? 'win' : 'final'; chapterComplete(); showEnd(); return; } }
+  if (game.winT > 0) { game.winT -= dt; if (game.winT <= 0) { game.over = game.chapter < CHAPTERS ? 'win' : game.chapter === CHAPTERS ? 'final' : 'meow'; chapterComplete(); showEnd(); return; } }
 
   // players
   for (const p of players) {
@@ -3036,7 +3119,7 @@ function chapterComplete() {
     const claim = key + ':' + pid;
     let r = net.claims.get(claim);
     if (!r) {
-      const roll = CHAPTER_REWARDS.roll ? rollReward({ ...(p.lo || {}), chapter: game.chapter }) : { rarity: null, item: null }; r = { claim, pid, id: p.id, name: p.name, rarity: roll.rarity, item: roll.item, ch: game.chapter, diff: game.diff, run: game.runId, final: game.over === 'final' }; net.claims.set(claim, r);
+      const roll = CHAPTER_REWARDS.roll ? rollReward({ ...(p.lo || {}), chapter: game.chapter }) : { rarity: null, item: null }; r = { claim, pid, id: p.id, name: p.name, rarity: roll.rarity, item: roll.item, ch: game.chapter, diff: game.diff, run: game.runId, final: game.over === 'final', meow: game.over === 'meow' }; net.claims.set(claim, r);
       // chapter talent pick: earned with this roll's result (CHAPTER_TALENT in meta.js); once per claim, never rerolled
       if (earnsChapterTalent(r.item, game.chapter)) { r.ct = 1; p.ctPending = (p.ctPending || 0) + 1; }
     }
@@ -3047,7 +3130,7 @@ function chapterComplete() {
 }
 // Sends (or, for the host, applies) one player's result. Receivers ignore claims they already applied.
 function deliverReward(r) {
-  const msg = { t: 'reward', claim: r.claim, rarity: r.rarity, item: r.item, ch: r.ch, diff: r.diff, run: r.run, final: r.final };
+  const msg = { t: 'reward', claim: r.claim, rarity: r.rarity, item: r.item, ch: r.ch, diff: r.diff, run: r.run, final: r.final, meow: r.meow };
   if (r.id === 1 && net.mode !== 'client') return receiveReward(msg);
   const c = net.conns.find(q => q.pid === r.id && q.inGame); if (c) c.send(msg);
 }
@@ -3059,6 +3142,7 @@ function receiveReward(m) {
   if (grantReward(PROFILE, m.claim, m.rarity, m.rarity ? m.item : null, { chapter: m.ch, diff: m.diff })) {
     if (m.rarity) banner(rarityName(m.rarity) + ' reward', itemLabel(m.item), 4, me && me.id);
   }
+  if (m.meow && recordMeow(PROFILE, m.run)) setTimeout(() => banner('Meow Meow defeated', 'Hidden boss · Inferno', 5), 1200);
   if (m.final) {
     const had = PROFILE.characters.slice(), un = recordCampaignClear(PROFILE, m.diff, m.run);
     if (un) setTimeout(() => banner(DIFF(un).name + ' unlocked', 'Campaign cleared on ' + DIFF(m.diff).name, 5), 4200);
@@ -3079,7 +3163,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v11-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v12-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };
@@ -3374,7 +3458,7 @@ function snapPlayer(p) {
 }
 function sendSnaps() {
   if (!net.conns.length || !world) return;
-  const b = game.boss, g = [r1(game.time), game.chapter, game.wasNight ? 1 : 0, b ? [b.x | 0, b.y | 0, r3(b.hp / b.maxHp), b.phase || 1, r2(b.armor || 0), b.hidden ? 1 : 0, game.arena ? game.arena.x | 0 : 0, game.arena ? game.arena.y | 0 : 0, b.state === 'b_rec' ? 1 : 0] : 0, game.over || 0];
+  const b = game.boss, g = [r1(game.time), game.chapter, game.wasNight ? 1 : 0, b ? [b.x | 0, b.y | 0, r3(b.hp / b.maxHp), b.phase || 1, r2(b.armor || 0), b.hidden ? 1 : 0, game.arena ? game.arena.x | 0 : 0, game.arena ? game.arena.y | 0 : 0, b.state === 'b_rec' ? 1 : 0, b.lives || 0] : 0, game.over || 0];
   const P = players.map(snapPlayer), O = world.pois.map(o => [o.used ? 1 : 0, o.uses || 0, r2(o.unseal || 0)]);
   for (const c of net.conns) {
     const cp = players.find(p => p.id === c.pid); if (!cp || !c.inGame) continue;
@@ -3438,7 +3522,7 @@ function clientRecv(d) {
 function applySnap(s) {
   const pz = s.pz ? String(s.pz).slice(0, 20) : ''; if (!!pz !== !!game.paused || (pz && pz !== game.pausedBy)) { game.paused = !!pz; game.pausedBy = pz; showCoopPause(); }
   const g = s.g; game.time = g[0]; game.chapter = g[1]; game.wasNight = !!g[2];
-  game.boss = g[3] ? { x: g[3][0], y: g[3][1], hp: g[3][2], maxHp: 1, phase: g[3][3], armor: g[3][4], hidden: !!g[3][5], vuln: !!g[3][8] } : null;
+  game.boss = g[3] ? { x: g[3][0], y: g[3][1], hp: g[3][2], maxHp: 1, phase: g[3][3], armor: g[3][4], hidden: !!g[3][5], vuln: !!g[3][8], lives: g[3][9] || 0 } : null;
   game.arena = g[3] ? { x: g[3][6], y: g[3][7] } : null;
   hazards = (s.X || []).map(hzFromSnap);
   if ((g[4] || null) !== game.over) { game.over = g[4] || null; if (game.over) showEnd(); else hide(); }
@@ -3716,7 +3800,7 @@ function drawHUD() {
   if (game.boss) { c.fillStyle = '#ff8ae0'; c.fillText(L(bossCfg(game.chapter).name + ' hunts you', T(bossCfg(game.chapter).name) + '正在獵殺你'), W / 2, cy + 36); }
   else { c.fillStyle = isN ? '#b6b6ff' : '#f3d48a'; c.fillText(LANG === 'zh' ? '第 ' + (dayIdx() + 1) + (isN ? ' 夜 · ' + fmtTime(CYCLE - ct) + ' 後黎明' : ' 天 · ' + fmtTime(DAY - ct) + ' 後入夜') + '   —   ' + T(bossCfg(game.chapter).name) + '將於 ' + fmtTime(TOTAL - game.time) + ' 後甦醒'
     : (isN ? 'Night ' : 'Day ') + (dayIdx() + 1) + ' · ' + (isN ? 'dawn in ' + fmtTime(CYCLE - ct) : 'dusk in ' + fmtTime(DAY - ct)) + '   —   ' + bossCfg(game.chapter).name + ' wakes in ' + fmtTime(TOTAL - game.time), W / 2, cy + 36); }
-  c.textAlign = 'left'; c.font = '13px Georgia'; c.fillStyle = '#a9a3c4'; c.fillText(T('Chapter ' + game.chapter) + '/' + CHAPTERS + ' · ' + T(world.pal.name) + ' · ' + T(DIFF(game.diff).name), 20, 28); c.fillText(L('Slain: ', '擊殺：') + p.kills, 20, 46);
+  c.textAlign = 'left'; c.font = '13px Georgia'; c.fillStyle = '#a9a3c4'; c.fillText((game.chapter > CHAPTERS ? T('Hidden chapter') : T('Chapter ' + game.chapter) + '/' + CHAPTERS) + ' · ' + T(world.pal.name) + ' · ' + T(DIFF(game.diff).name), 20, 28); c.fillText(L('Slain: ', '擊殺：') + p.kills, 20, 46);
   // party
   let py = TU ? (W < 760 ? 220 : 176) : 70;
   for (const q of players) {
@@ -3730,12 +3814,13 @@ function drawHUD() {
   if (game.boss) {
     const e = game.boss, C = bossCfg(game.chapter), w = Math.max(150, Math.min(620, W - (TU ? 560 : 80))), x = W / 2 - w / 2, y = TU && W < 700 ? 140 : 92, f = clamp(e.hp / e.maxHp, 0, 1);
     c.fillStyle = 'rgba(8,8,16,.8)'; rr(c, x - 4, y - 18, w + 8, 36, 5); c.fill();
-    c.fillStyle = e.phase === 2 ? '#ff5ad6' : C.color; rr(c, x, y, Math.max(6, w * f), 14, 4); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x + w * BOSS_PHASE2 - 1, y - 2, 2, 18); // phase 2 threshold
+    c.fillStyle = e.phase === 3 ? '#ff7ad0' : e.phase === 2 ? (C.lives ? '#e7d36a' : '#ff5ad6') : C.color; rr(c, x, y, Math.max(6, w * f), 14, 4); c.fill();
+    if (!C.lives) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x + w * BOSS_PHASE2 - 1, y - 2, 2, 18); } // phase 2 threshold
+    else { c.font = '13px Georgia'; c.textAlign = 'center'; for (let i = 0; i < C.lives; i++) { c.fillStyle = i < (e.lives || 0) ? '#ff8ac8' : 'rgba(255,255,255,.18)'; c.fillText('♥', x + w / 2 + (i - (C.lives - 1) / 2) * 15, y + 29); } c.textAlign = 'left'; } // nine lives
     if (e.armor > 0) { c.fillStyle = 'rgba(200,220,255,.35)'; rr(c, x, y, Math.max(6, w * f), 5, 2); c.fill(); }
     c.font = 'bold 12px Georgia'; c.textAlign = 'left'; c.fillStyle = '#f3d48a'; c.fillText(T(C.name) + ' · ' + T(C.title), x, y - 5);
     c.textAlign = 'right'; c.fillStyle = e.vuln ? '#ffe07a' : '#d8d2ee';
-    c.fillText((e.vuln ? T('VULNERABLE') + ' · ' : e.armor > 0 ? T('Armor') + ' ' + Math.round(e.armor * 100) + '% · ' : '') + T('Phase') + ' ' + (e.phase || 1) + '/2', x + w, y - 5); c.textAlign = 'left';
+    c.fillText((e.vuln ? T('VULNERABLE') + ' · ' : e.armor > 0 ? T('Armor') + ' ' + Math.round(e.armor * 100) + '% · ' : '') + T('Phase') + ' ' + (e.phase || 1) + '/' + (C.lives ? 3 : 2) + (C.lives ? ' · ' + T('Lives') + ' ' + (e.lives || 0) + '/' + C.lives : ''), x + w, y - 5); c.textAlign = 'left';
     // arena-wide warnings always show on screen, under the health bar
     const ts = hazards.find(h => h.k === 'tsunami' && h.tel > 0);
     if (ts) { const k = 0.5 + 0.5 * Math.sin(game.t * 10); c.textAlign = 'center'; c.font = 'bold 20px Georgia'; c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(T('Reach a raised platform!') + ' ' + ts.tel.toFixed(1), W / 2 + 1, y + 41); c.fillStyle = 'rgba(' + (180 + 60 * k | 0) + ',240,255,1)'; c.fillText(T('Reach a raised platform!') + ' ' + ts.tel.toFixed(1), W / 2, y + 40); c.textAlign = 'left'; }
@@ -3968,7 +4053,7 @@ function showProfile(extra) {
   const P = PROFILE, rar = r => r ? '<span style="color:' + RARITY_COLORS[r] + '">' + T(RARITY_NAMES[r]) + '</span>' : L('No reward', '沒有獎勵');
   const online = Cloud.enabled() && Cloud.signedIn();
   let h = '<h2>' + L('Profile', '個人檔案') + '</h2><div class="sub">' + (online ? L('Saved online and in this browser · ID ', '已儲存在線上及此瀏覽器 · ID ') : L('Saved in this browser · ID ', '儲存在此瀏覽器 · ID ')) + esc(P.id.slice(0, 10)) + '…</div>' + cloudHtml() + '<div class="stats prof">';
-  h += '<b>' + L('Difficulties', '難度') + '</b><br>' + DIFFICULTIES.map(d => (P.unlocked.includes(d.id) ? '✓ ' : '🔒 ') + T(d.name) + (P.cleared[d.id] ? L(' (cleared ×' + P.cleared[d.id] + ')', '（通關 ×' + P.cleared[d.id] + '）') : '')).join(' · ');
+  h += '<b>' + L('Difficulties', '難度') + '</b><br>' + DIFFICULTIES.map(d => (P.unlocked.includes(d.id) ? '✓ ' : '🔒 ') + T(d.name) + (P.cleared[d.id] ? L(' (cleared ×' + P.cleared[d.id] + ')', '（通關 ×' + P.cleared[d.id] + '）') : '')).join(' · ') + (P.meow ? '<br>🐾 ' + L('Meow Meow defeated ×' + P.meow, '擊敗喵喵 ×' + P.meow) : '');
   h += '<br><b>' + L('Weapons', '武器') + '</b><br>' + Object.keys(HEROES).map(hero => {
     const own = P.weapons.filter(w => WEAPONS[w].hero === hero);
     return T(HEROES[hero].name) + ': ' + (own.length ? '<select data-hero="' + hero + '" class="wsel"><option value="">' + L('(none)', '（無）') + '</option>' + own.map(w => '<option value="' + w + '"' + (P.equipped[hero] === w ? ' selected' : '') + '>' + T(WEAPONS[w].name) + ' — ' + T(WEAPONS[w].desc) + '</option>').join('') + '</select>' : '<i>' + L('none yet', '尚無') + '</i>');
@@ -4075,9 +4160,14 @@ function showEnd() {
   const guest = net.mode === 'client', wait = '<div class="wait">' + L('Waiting for the host…', '等待房主…') + '</div><button id="leave" class="ghost">' + L('Leave party', '離開隊伍') + '</button>';
   if (game.over === 'dead') show('<h2>' + L('The dusk takes you', '你被暮色吞沒') + '</h2><div class="sub">' + L('The wood closes over another lantern.', '森林又吞沒了一盞燈火。') + '</div>' + st + rw + (guest ? wait : '<button id="again">' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Try again', '再試一次')) + '</button>'), true);
   else if (game.over === 'win') show('<h2>' + L(bossCfg(game.chapter).name + ' falls', T(bossCfg(game.chapter).name) + '倒下了') + '</h2><div class="sub">' + L('The path runs deeper. ' + PAL[game.chapter % PAL.length].name + ' awaits — and ' + bossCfg(game.chapter + 1).name + ', who is stronger still.', '道路通往更深處。' + T(PAL[game.chapter % PAL.length].name) + '在等著你，還有更加強大的' + T(bossCfg(game.chapter + 1).name) + '。') + '</div>' + st + rw + bl + (guest ? wait : '<button id="next">' + L('Press on', '繼續前進') + '</button>'), true);
-  else show('<h1>' + L('DAWN', '黎明') + '</h1><div class="sub">' + L('Nezha lowers his spear: the divine trial is won. For the first time in an age, morning comes and stays.', '哪吒放下火尖槍：神之試煉已經通過。漫長歲月以來，晨光第一次降臨並且留了下來。') + '</div>' + st + rw + (guest ? wait : '<button id="again">' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Play again', '再玩一次')) + '</button>'));
+  else if (game.over === 'meow') show('<h1>' + L('PURR', '呼嚕') + '</h1><div class="sub">' + L('Meow Meow spends her ninth life, rolls onto her back and purrs. It was only ever a game to her — and you won it.', '喵喵用完了第九條命，翻過身來呼嚕呼嚕。對她來說這一直只是場遊戲 — 而你贏了。') + '</div>' + st + (guest ? wait : '<button id="again">' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Play again', '再玩一次')) + '</button>'));
+  else { const paws = game.diff === 'inferno';
+    show('<h1>' + L('DAWN', '黎明') + '</h1><div class="sub">' + L('Nezha lowers his spear: the divine trial is won. For the first time in an age, morning comes and stays.', '哪吒放下火尖槍：神之試煉已經通過。漫長歲月以來，晨光第一次降臨並且留了下來。') + '</div>' + st + rw +
+      (paws ? '<div class="sub paws">🐾 ' + L('…but small pawprints lead off into the last of the night.', '……但一串小小的貓掌印，正走向殘留的夜色。') + ' 🐾</div>' : '') +
+      (guest ? wait : '<div class="row">' + (paws ? '<button id="paws">' + L('Follow the pawprints', '追隨貓掌印') + '</button>' : '') + '<button id="again"' + (paws ? ' class="ghost"' : '') + '>' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Play again', '再玩一次')) + '</button></div>')); }
   if ($('again')) $('again').onclick = endRun;
   if ($('next')) $('next').onclick = nextChapter;
+  if ($('paws')) $('paws').onclick = nextChapter; // hidden Chapter 6: Meow Meow
   if ($('leave')) $('leave').onclick = () => { leaveNet(); showMenu(); };
 }
 function endRun() {
@@ -4085,7 +4175,8 @@ function endRun() {
   else showMenu();
 }
 function nextChapter() {
-  if (game.over !== 'win') return;
+  // after Chapter 5 on Inferno the run may go on to the hidden Chapter 6 (Meow Meow)
+  if (!(game.over === 'win' || game.over === 'final' && game.diff === 'inferno' && game.chapter === CHAPTERS)) return;
   const ch = game.chapter + 1, keep = { diff: game.diff, runId: game.runId }; game = newGame(); Object.assign(game, keep); game.chapter = ch; night = 0;
   for (const p of players) { p.down = false; p.rev = 0; p.flurry = null; p.dashT = 0; p.ultT = 0; if (p.hp <= 0) p.hp = 1; } // cleanup: no Final Curtain / Aftergrowth
   genWorld(); for (const p of players) heal(p, p.maxHp * 0.5);

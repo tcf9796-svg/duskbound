@@ -12,9 +12,9 @@ const { launch, checker } = require('./harness');
   const P = await H.player('Ann', { build: 'duskbound.html', real: true });
   await P.click('#solo'); await P.waitForTimeout(300);
   // --- tuning
-  const cfg = await P.evaluate(() => BOSSES.map(b => ({ id: b.id, hp: b.hp, dmg: b.dmg, gap: b.gap[0], rec: b.rec })));
-  ok(cfg.map(b => b.id).join() === 'elderoot,poseidon,gorath,raivolt,nezha', 'five bosses in chapter order');
-  ok(cfg.every((b, i) => i === 0 || (b.hp > cfg[i - 1].hp && b.dmg > cfg[i - 1].dmg && b.gap <= cfg[i - 1].gap)), 'health and damage rise and pauses shrink from Chapter 1 to 5');
+  const cfg = await P.evaluate(() => BOSSES.map(b => ({ id: b.id, hp: b.hp * (b.lives || 1), dmg: b.dmg, gap: b.gap[0], rec: b.rec })));
+  ok(cfg.map(b => b.id).join() === 'elderoot,poseidon,gorath,raivolt,nezha,meowmeow', 'five chapter bosses in order, then the hidden Meow Meow');
+  ok(cfg.every((b, i) => i === 0 || (b.hp > cfg[i - 1].hp && b.dmg > cfg[i - 1].dmg && b.gap <= cfg[i - 1].gap)), 'health (all lives) and damage rise and pauses shrink from Chapter 1 to the hidden boss');
   for (const [ch, diff, n] of [[3, 'normal', 1], [3, 'hell', 1], [5, 'nightmare', 2]]) {
     const r = await P.evaluate(([ch, diff, n]) => {
       game.chapter = ch; game.diff = diff; game.winT = 0; game.over = null; game.boss = null; genWorld(); enemies = [];
@@ -26,11 +26,11 @@ const { launch, checker } = require('./harness');
     ok(Math.abs(r.hp - r.want) < 1e-6 && Math.abs(r.dmg - r.wd) < 1e-6, `Ch${ch} ${diff} ${n}p: boss = config x difficulty x party, once (hp ${Math.round(r.hp)})`);
   }
   // --- full fights
-  for (let ch = 1; ch <= 5; ch++) {
+  for (let ch = 1; ch <= 6; ch++) {
     const r = await P.evaluate(ch => {
       const bad = [], unavoid = [], used = new Set(), SPEED = 200;
-      game.chapter = ch; game.diff = 'normal'; game.time = 0; game.winT = 0; game.over = null; game.boss = null; game.runId = 'bt' + ch; genWorld(); enemies = []; net.rolled = new Set(); net.claims = new Map();
-      me.hp = me.maxHp = 1e9; me.dmgMul = 1.6 + 0.5 * ch; me.asMul = 1.4; me.level = 8; autoAtk = true;
+      game.chapter = ch; game.diff = ch === 6 ? 'inferno' : 'normal'; if (ch === 6 && !PROFILE.unlocked.includes('inferno')) PROFILE.unlocked.push('nightmare', 'hell', 'inferno'); game.time = 0; game.winT = 0; game.over = null; game.boss = null; game.runId = 'bt' + ch; genWorld(); enemies = []; net.rolled = new Set(); net.claims = new Map();
+      me.hp = me.maxHp = 1e9; me.dmgMul = ch === 6 ? 14 : 1.6 + 0.5 * ch; me.asMul = 1.4; me.level = 8; autoAtk = true;
       const rew0 = PROFILE.rewards.length;
       // record every hazard with where the players were when it was announced
       const add0 = addHz; window.addHz = h => { const z = add0(h); z.__born = players.map(p => ({ x: p.x, y: p.y })); if (z.dmg) { const minT = z.k === 'trail' ? 0.2 : 0.4; if (z.tmax < minT) bad.push(z.k + ' tel ' + z.tmax); }
@@ -39,7 +39,7 @@ const { launch, checker } = require('./harness');
         return z; };
       const atk0 = atk; window.atk = (b, n, t) => { used.add(n); return atk0(b, n, t); };
       const STATIC = new Set(['circ', 'mark', 'line', 'cone', 'petal']);
-      spawnBoss(); const b = game.boss; let t = 0, phases = 0, last = 1, maxHz = 0, maxSap = 0, rewMid = 0;
+      spawnBoss(); const b = game.boss; let t = 0, phases = 0, livesLost = 0, lv = b.lives, last = 1, maxHz = 0, maxSap = 0, rewMid = 0;
       while (t < 300 && !b.dead) {
         me.x = me.tx = b.x + 120; me.y = me.ty = b.y; // stand next to the boss, auto-attacking
         const before = new Set(hazards.filter(h => h.tel > 0).map(h => h.id));
@@ -52,7 +52,7 @@ const { launch, checker } = require('./harness');
             for (let k = 0; k <= 48 && !safe; k++) { const a = k * 2.4, d = R * Math.sqrt(k / 48), q = { x: pos.x + Math.cos(a) * d, y: pos.y + Math.sin(a) * d, r: 15 }; if (!group.some(z => hzTouch(z, q))) safe = true; }
             if (!safe) unavoid.push(h.k + '@' + Math.round(t) + ' born ' + Math.round(Math.hypot(pos.x - h.x, pos.y - h.y)) + ' r' + h.r + ' tel' + h.tmax + ' group ' + group.map(z => z.k + (z.r|0) + '/' + (z.w||0).toFixed?.(2)).join(' ')); });
         }
-        if (b.phase !== last) { phases++; last = b.phase; }
+        if (b.phase !== last) { phases++; last = b.phase; } if (b.lives < lv) { livesLost++; lv = b.lives; }
         maxHz = Math.max(maxHz, hazards.length); maxSap = Math.max(maxSap, enemies.filter(e => !e.dead && e.type === 'sapling').length);
         if (b.phase === 2 && !rewMid) rewMid = PROFILE.rewards.length - rew0 + 1; // +1 so 0 rewards still counts as "checked"
         if (game.over) break;
@@ -61,13 +61,14 @@ const { launch, checker } = require('./harness');
       for (let i = 0; i < 120 && !game.over; i++) update(1 / 30);
       window.addHz = add0; window.atk = atk0;
       const mine = PROFILE.rewards.slice(rew0);
-      const r = { ch, name: b.cfg.name, dead: b.dead, t: Math.round(t), phases, used: [...used].sort().join(','), all: [...new Set(ATTACKS[b.cfg.id].flat())].sort().join(','), maxHz, maxSap, bad, unavoid,
+      const r = { ch, name: b.cfg.name, lives: b.cfg.lives || 1, livesLost, dead: b.dead, t: Math.round(t), phases, used: [...used].sort().join(','), all: [...new Set(ATTACKS[b.cfg.id].flat())].sort().join(','), maxHz, maxSap, bad, unavoid,
         hzLeft: hazards.length, sumLeft: enemies.filter(e => e.summon && !e.dead).length, over: game.over, rewards: mine.length, rewardBeforeKill: rewMid - 1, claim: mine[0] && mine[0].claim };
       game.over = null; return r;
     }, ch);
     const tag = `Ch${ch} ${r.name}`;
     ok(r.dead && r.over, `${tag}: defeated in ${r.t} s (simulated) and the chapter ends (${r.over})`);
-    ok(r.phases === 1, `${tag}: phase 2 starts exactly once`);
+    if (r.lives > 1) ok(r.phases === 2 && r.livesLost === r.lives - 1, `${tag}: nine lives lost one by one (${r.livesLost + 1}), phases 2 and 3 start once each`);
+    else ok(r.phases === 1, `${tag}: phase 2 starts exactly once`);
     const missing = r.all.split(',').filter(n => !r.used.split(',').includes(n));
     ok(missing.length === 0 || r.t < 60, `${tag}: attacks used: ${r.used}` + (missing.length ? ' (not seen in this fight: ' + missing + ')' : ''));
     ok(r.bad.length === 0, `${tag}: every damaging hazard is telegraphed and keeps its safe gaps ${r.bad.length ? JSON.stringify(r.bad.slice(0, 5)) : ''}`);
@@ -80,7 +81,7 @@ const { launch, checker } = require('./harness');
   ok(await P.evaluate(() => { const n = PROFILE.rewards.length; game.runId = 'bt5'; game.chapter = 5; chapterComplete(); return PROFILE.rewards.length === n; }), 'repeated completion of the same chapter: no extra roll');
   // auto attack and auto-aim skip what can't be hurt
   ok(await P.evaluate(() => { game.chapter = 4; game.winT = 0; game.over = null; game.boss = null; genWorld(); enemies = []; spawnBoss(); const t = autoTarget({ x: game.boss.x + 300, y: game.boss.y }); const rodsOnly = enemies.filter(e => e.type === 'rod'); return rodsOnly.length === 3 && (!t || t.type !== 'rod'); }), 'auto attack never targets grounding rods / pillars / braziers');
-  ok(await P.evaluate(() => ['Elderoot', 'Poseidon', 'Gorath', 'Raivolt', 'Nezha', 'Guardian of the Forest', 'the Blazing Lotus Prince', 'Universe Ring', 'Lotus Ascension'].every(s => (setLang('zh'), T(s) !== s)) && (setLang('en'), true)), 'boss text has Traditional Chinese');
+  ok(await P.evaluate(() => ['Elderoot', 'Poseidon', 'Gorath', 'Raivolt', 'Nezha', 'Guardian of the Forest', 'the Blazing Lotus Prince', 'Universe Ring', 'Lotus Ascension', 'Meow Meow', 'the Nine-Lived', 'Nine Lives Nova', 'The Ninth Life', 'The Moonlit Den', 'A life lost — 4 left'].every(s => (setLang('zh'), T(s) !== s)) && (setLang('en'), true)), 'boss text has Traditional Chinese');
   const errs = H.pages.flatMap(p => p.errors || []); ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
   await H.close(); process.exit(ok.done() ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

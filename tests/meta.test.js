@@ -116,4 +116,8 @@ ok(M.earnsChapterTalent('u:hp:4', 3, 'every') && !M.earnsChapterTalent('t:keen',
   ok(s.rewards[0].item === 'c:lumen', 'old reward history points at Lumen');
   const m = M.mergeProfiles(M.newProfile(), old); ok(m.characters.includes('lumen') && !m.characters.includes('vespera'), 'online copy with the old id merges into Lumen');
   const m2 = M.mergeProfiles(old, { ...M.newProfile(), id: 'p_zzzzzzzz99' }); ok(m2.characters.includes('lumen'), 'device save with the old id merges into Lumen'); }
+// --- hidden boss: Meow Meow defeats are counted once per run, kept by sanitize and merged (higher wins)
+{ const q = M.newProfile(); ok(M.recordMeow(q, 'r1') && !M.recordMeow(q, 'r1') && q.meow === 1, 'Meow Meow: one count per run');
+  ok(M.sanitizeProfile(q).meow === 1 && M.sanitizeProfile({ ...q, meow: 'x' }).meow === 0, 'sanitize keeps a valid count');
+  const other = { ...M.newProfile(), id: q.id, meow: 3 }; ok(M.mergeProfiles(q, other).meow === 3 && M.mergeProfiles(other, q).meow === 3, 'merging keeps the higher count'); }
 console.log((fails ? 'FAILED ' + fails : 'all passed') + ' (' + n + ' checks)'); process.exit(fails ? 1 : 0);

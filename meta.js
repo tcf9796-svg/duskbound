@@ -123,7 +123,7 @@ const heroId = h => RENAMED_HEROES[h] || h;
 const itemId = it => typeof it === 'string' && it.startsWith('c:') ? 'c:' + heroId(it.slice(2)) : it;
 function newProfile() {
   return { v: PROFILE_VERSION, id: 'p_' + randId(20), created: Date.now(), unlocked: ['normal'], cleared: {}, characters: ['bramble', 'wick', 'vesper'],
-    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {} };
+    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {}, meow: 0 };
 }
 // Repairs anything missing or invalid, so an old or hand-edited save can't break the game.
 function sanitizeProfile(p) {
@@ -138,6 +138,7 @@ function sanitizeProfile(p) {
   for (const [h0, w] of Object.entries(p.equipped || {})) { const h = heroId(h0); if (WEAPONS[w] && WEAPONS[w].hero === h && out.weapons.includes(w)) out.equipped[h] = w; }
   for (const [k, v] of Object.entries(p.upgrades || {})) if (UPGRADES[k]) out.upgrades[k] = Math.max(0, Math.min(UPGRADES[k].cap, Number(v) || 0));
   for (const [k, v] of Object.entries(p.talents || {})) if (typeof TALENTS === 'undefined' || TALENTS.some(t => t.id === k)) out.talents[k] = Math.max(0, Math.min(START_TALENT_CAP, v | 0));
+  out.meow = Math.max(0, Math.min(99999, Number(p.meow) | 0)); // hidden boss defeats
   out.rewards = (Array.isArray(p.rewards) ? p.rewards : []).slice(-60).map(r => r && r.item && RENAMED_HEROES[String(r.item).slice(2)] ? { ...r, item: itemId(r.item) } : r);
   if (p.claims && typeof p.claims === 'object') for (const k of Object.keys(p.claims).slice(-500)) out.claims[k] = 1;
   clearHeroes(out);
@@ -169,7 +170,7 @@ function mergeProfiles(local, remote) {
   // the reward history only keeps 60 entries, so never end below what this device already had
   for (const [k, v] of Object.entries(a.upgrades)) out.upgrades[k] = Math.max(out.upgrades[k] || 0, v);
   for (const [h, w] of Object.entries(a.equipped)) if (!out.equipped[h]) out.equipped[h] = w;
-  out.created = Math.min(out.created, a.created);
+  out.created = Math.min(out.created, a.created); out.meow = Math.max(out.meow || 0, a.meow || 0);
   return sanitizeProfile(out);
 }
 
@@ -206,6 +207,11 @@ function recordCampaignClear(prof, diff, runId) {
   const next = DIFFICULTIES[i + 1];
   if (next && !prof.unlocked.includes(next.id)) { prof.unlocked.push(next.id); return next.id; }
   return null;
+}
+// Hidden boss: Meow Meow defeated (hidden Chapter 6 of an Inferno run). Once per run.
+function recordMeow(prof, runId) {
+  const claim = 'meow:' + runId; if (!runId || prof.claims[claim]) return false;
+  prof.claims[claim] = 1; prof.meow = (prof.meow || 0) + 1; return true;
 }
 const highestUnlocked = prof => DIFFICULTIES.filter(d => prof.unlocked.includes(d.id)).pop().id;
 
@@ -248,6 +254,6 @@ function itemLabel(item) {
   if (k === 'c') return 'Character: ' + (typeof HEROES !== 'undefined' && HEROES[a] ? HEROES[a].name : a);
   return item;
 }
-if (typeof module !== 'undefined') module.exports = { mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
+if (typeof module !== 'undefined') module.exports = { recordMeow, mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
   checkOdds, rarityFor, rollRarity, rollReward, itemAvailable, newProfile, sanitizeProfile, loadProfile, saveProfile, grantReward, recordCampaignClear, highestUnlocked,
   loadoutOf, sanitizeLoadout, applyLoadout, exportProfile, importProfile, itemLabel, ODDS_TOTAL };

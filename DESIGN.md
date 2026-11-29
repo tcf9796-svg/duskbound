@@ -287,3 +287,24 @@ The browser tests use Playwright with stand-ins for the network services the tes
 `tests/e2e/fake-room.js` (claude.ai room) and `tests/e2e/fake-peer.js` (PeerJS signalling; audio is real WebRTC).
 Still to check by hand on real devices: voice over the internet between phones (NAT traversal), iPhone microphone
 permissions, and the PeerJS public server.
+
+## Hidden boss: Meow Meow (hidden Chapter 6)
+
+Reached only on Inferno: when Nezha falls in Chapter 5 (the moment the Inferno campaign completes), the DAWN screen
+shows pawprints and the host (or solo player) may choose **Follow the pawprints** to continue the same run into the
+hidden Chapter 6, *The Moonlit Den*. The usual three days and nights apply; the altar ring unseals her early.
+
+**Meow Meow, the Nine-Lived** is a black-and-white tuxedo kitten drawn in code (black ears and mask, white blaze and
+muzzle, pink nose, a small black spot by the mouth, black patches on the front legs, white paws).
+
+- **Nine lives.** `hp` in `BOSSES` is per life. When a life runs out she does not die: she lands on her feet (a
+  telegraphed shockwave with three gaps), is untouchable for 1.4 s, pending warnings are cancelled, and she returns
+  with a full bar. The health bar shows the current life and nine hearts.
+- **Three phases** by lives left: 9–7 phase 1, 6–4 *Night Prowler*, 3–1 *The Ninth Life*. Pauses shrink each phase
+  (`gapMul` 1 / 0.82 / 0.66) and recoveries shorten (`recMul`).
+- **Attacks** (all telegraphed >= 0.45 s): Pounce (line, dash, then a landing slam; twice from phase 2), Claw Flurry
+  (3/4/5 alternating cone swipes), Yarn Tumble (rolling balls across the arena), Hairball Barrage (circles under each
+  player, more from phase 2), Midnight Yowl (1/2/3 shockwaves with gaps), Zoomies (phase 2+: 3–4 chained dashes),
+  Nine Lives Nova (phase 3: a nine-slice ring with one safe slice that moves each wave).
+- **Defeat** ends the run (`game.over = 'meow'`, the PURR screen). Each player's profile counts it once per run
+  (`recordMeow`, claim `meow:<run>`, shown on the profile screen; online profiles keep the higher count).

@@ -167,6 +167,10 @@ const ZH = {
   "The Colossus Splits": "巨像分裂",
   "The Masks Take Flight": "雷面離體",
   "Lotus Ascension": "蓮花升騰",
+  // hidden boss (Chapter 6, Inferno)
+  "Meow Meow": "喵喵", "the Nine-Lived": "九命之貓", "Moon": "月", "Night Prowler": "夜行獵手", "The Ninth Life": "第九條命",
+  "Pounce": "飛撲", "Claw Flurry": "連環貓爪", "Yarn Tumble": "毛線球亂滾", "Hairball Barrage": "毛球轟炸", "Midnight Yowl": "午夜嚎叫", "Zoomies": "暴衝", "Nine Lives Nova": "九命新星",
+  "The Moonlit Den": "月光貓窩", "Hidden chapter": "隱藏章節", "Lives": "生命", "Meow Meow defeated": "擊敗喵喵", "Hidden boss · Inferno": "隱藏首領 · 煉獄",
   "Branch Hammer": "枝錘",
   "Root Pursuit": "追根",
   "Vine Prison": "藤牢",
@@ -243,7 +247,7 @@ const ZH = {
 // Text built from parts: [English pattern, Chinese template using $1, $2...]
 const ZH_RX = [
   [/^Day (\d+)$/, '第 $1 天'], [/^Level (\d+)$/, '等級 $1'], [/^Chapter (\d+)$/, '第 $1 章'], [/^(\d+) remaining$/, '剩餘 $1'],
-  [/^Buy a boon — (\d+) gold$/, '購買祝福 — $1 金幣'], [/^(.+) has fallen$/, '$1 倒下了'], [/^(.+) is back up$/, '$1 重新站起來了'],
+  [/^Buy a boon — (\d+) gold$/, '購買祝福 — $1 金幣'], [/^A life lost — (\d+) left$/, '失去一條命 — 還剩 $1 條'], [/^(.+) has fallen$/, '$1 倒下了'], [/^(.+) is back up$/, '$1 重新站起來了'],
   [/^(.+) left the party$/, '$1 離開了隊伍'], [/^Stand in the ring for (\d+(?:\.\d+)?) s to unseal (.+)$/, '站在法陣中 $1 秒即可解封$2'], [/^Blocked · root (\d+)$/, '格擋 · 深根 $1'], [/^Deep Roots ×(\d+)$/, '深根 ×$1'], [/^Character: (.+)$/, '角色：$1'], [/^(Green|Blue|Purple|Yellow|Red) reward$/, '$1獎勵'], [/^(.+) unlocked$/, '已解鎖$1'], [/^Campaign cleared on (.+)$/, '已通關$1難度'],
   [/^Weapon: (.+)$/, '武器：$1'], [/^Starting talent: (.+)$/, '初始天賦：$1'], [/^Upgrade: (.+?) (\+\d+%?)$/, '強化：$1 $2'], [/^Chapter (\d+) \(preview\)$/, '第 $1 章（預覽）'],
   [/^(.+)'s place was released$/, '$1 的位置已釋出'], [/^They can rejoin with room code (\S+) within (\d+) min$/, '可在 $2 分鐘內用房間代碼 $1 重新加入'], [/^(.+) lost connection$/, '$1 連線中斷'], [/^(.+) rejoined the party$/, '$1 重新加入了隊伍'],

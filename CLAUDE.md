@@ -49,6 +49,7 @@ node tests/e2e/lang.test.js
 node tests/e2e/fillers.test.js
 node tests/e2e/pause-coop.test.js
 node tests/e2e/touchlayout.test.js
+node tests/e2e/meow.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -72,6 +73,10 @@ page by republishing `dist/artifact.html` to the URL above.
   Gorath, Raivolt, Nezha, getting harder in that order. Telegraph every damaging attack (>= 0.4 s), keep safe gaps,
   apply difficulty and party scaling once and no chapter multiplier, keep every boss beatable solo with the starting
   heroes. Host runs the boss; guests apply pull/cage/slow locally. See DESIGN.md "Chapter bosses".
+- Hidden boss Meow Meow (the user's tuxedo kitten, original art in `bosses.js`): hidden Chapter 6 "The Moonlit Den",
+  reached only after Chapter 5 on Inferno ("Follow the pawprints" on the DAWN screen; host chooses). The hardest boss:
+  9 lives (`hp` is per life; losing one is a telegraphed gap shockwave), 3 phases by lives left (`phaseAt`). Defeat ends
+  the run with the PURR screen and counts `PROFILE.meow` once per run (`recordMeow`, merged by max).
 - Chapters 4–5 biomes are placeholders (palettes only).
 - Six heroes: Bramble, Wick, Vesper (everyone has them) and the unlockable Rowan, Mira and Lumen, unlocked for good
   by a campaign clear (all five chapters): Nightmare → Rowan, Hell → Mira, Inferno → Lumen (`CLEAR_HEROES` in
@@ -80,7 +85,7 @@ page by republishing `dist/artifact.html` to the URL above.
   host only lets a guest play a hero their profile owns. Rowan and Lumen cast a second skill from the dash slot.
 - The boss is unsealed early by standing in the altar ring for `UNSEAL_TIME` (5 s, `data.js`), not by pressing F;
   any living player counts, the host keeps the time, progress drains when the ring is empty.
-- Network messages changed: `PEER_PREFIX` is `duskbound-v11-`. Bump it whenever messages change.
+- Network messages changed: `PEER_PREFIX` is `duskbound-v12-`. Bump it whenever messages change.
 - Work happens on a branch, then a pull request into `main`. Pull before starting, so PC and phone sessions don't
   drift apart again.
 - Online profiles merge, never overwrite (`mergeProfiles`); sign-in is email + password with no email
