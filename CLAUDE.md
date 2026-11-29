@@ -90,7 +90,9 @@ page by republishing `dist/artifact.html` to the URL above.
   every chapter except the last, each player picks one of 3 random cards from their hero's talents not yet picked
   (`CHAPTER_TALENT = { policy: 'every', cards: 3 }`). See DESIGN.md.
 - Touch layout: skill / dash / ultimate / use sit on an arc around the aim stick's home (`aimHome()`), never under its
-  ring; an idle Use or a locked ultimate doesn't take a touch (it goes to the aim stick); both sticks follow the thumb.
+  ring; an idle Use or a locked ultimate doesn't take a touch (it goes to the aim stick). Both sticks are FIXED (decided
+  2026-11-29): rings stay at `moveHome()` / `aimHome()`, the knob points toward the thumb; the aim stick only takes
+  touches within 2.8 × its radius of its centre.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

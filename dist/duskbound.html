@@ -2179,9 +2179,10 @@ function toggleAuto() {
 }
 const targetable = e => !e.dead && !e.invuln && !['rod', 'pillar', 'brazier'].includes(e.type) && !(e.type === 'boss' && game.boss && game.boss.hidden);
 function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
-// Right thumb: the aim stick rests in the bottom-right corner (aimHome) and the action buttons sit on an arc around
-// it, so a thumb landing on the stick area never hits a button and the stick's ring never covers one.
+// Fixed sticks: move bottom-left (moveHome), aim bottom-right (aimHome); the rings never move, the knob points from the
+// ring's centre toward the thumb. The action buttons sit on an arc around the aim stick, never under its ring.
 const STICK_R = 52; // stick travel (× touchU)
+function moveHome() { const u = touchU(); return { x: SA.l + 100 * u, y: H - Math.max(SA.b - 8, 0) - 95 * u }; }
 function aimHome() { const u = touchU(); return { x: W - SA.r - 96 * u, y: H - Math.max(SA.b - 8, 0) - 92 * u }; }
 function touchButtons() {
   const u = touchU(), R = W - SA.r, B = H - Math.max(SA.b - 8, 0), hs = hudScale(), C = aimHome(), A = 125 * u;
@@ -2218,17 +2219,13 @@ cv.addEventListener('touchstart', e => {
   for (const t of e.changedTouches) {
     const x = t.clientX, y = t.clientY, b = hitButton(x, y);
     if (b) { if (b.id === 'menu') touchMenu(); else if (b.id === 'talk') { touch.talk = t.identifier; Voice.setTalking(true); } else if (b.id === 'fs') touch.fs = t.identifier; else if (b.id === 'auto') toggleAuto(); else if (b.id === 'stats') toggleStats(); else pressed[b.key] = true; }
-    else if (x < W * 0.45) { if (!touch.move) touch.move = { id: t.identifier, x0: x, y0: y, x, y }; }
-    else if (!touch.aim) touch.aim = { id: t.identifier, x0: x, y0: y, x, y };
+    else if (x < W * 0.45) { if (!touch.move) { const h = moveHome(); touch.move = { id: t.identifier, x0: h.x, y0: h.y, x, y }; } }
+    else if (!touch.aim) { const h = aimHome(); if (Math.hypot(x - h.x, y - h.y) < STICK_R * touchU() * 2.8) touch.aim = { id: t.identifier, x0: h.x, y0: h.y, x, y }; }
   }
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
   e.preventDefault();
-  const m = STICK_R * touchU();
-  for (const t of e.changedTouches) for (const s of [touch.move, touch.aim]) if (s && s.id === t.identifier) {
-    s.x = t.clientX; s.y = t.clientY; const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy);
-    if (l > m) { s.x0 = s.x - dx / l * m; s.y0 = s.y - dy / l * m; } // the ring follows the thumb
-  }
+  for (const t of e.changedTouches) for (const s of [touch.move, touch.aim]) if (s && s.id === t.identifier) { s.x = t.clientX; s.y = t.clientY; }
 }, { passive: false });
 function touchEnd(e) {
   for (const t of e.changedTouches) { if (touch.fs === t.identifier) { touch.fs = null; fsFromGame(); } if (touch.talk === t.identifier) { touch.talk = null; Voice.setTalking(false); } if (touch.move && touch.move.id === t.identifier) touch.move = null; if (touch.aim && touch.aim.id === t.identifier) touch.aim = null; }
@@ -3770,7 +3767,7 @@ function drawTouchUI() {
     if (s) { const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy), m = Math.min(l, STICK_R * u); if (l) { kx += dx / l * m; ky += dy / l * m; } }
     c.globalAlpha = s ? 0.55 : 0.25; c.strokeStyle = '#e8e2d0'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 52 * u, 0, TAU); c.stroke(); circ(c, kx, ky, 22 * u, '#e8e2d0'); c.globalAlpha = 1;
   };
-  const B = H - Math.max(SA.b - 8, 0); stick(touch.move, SA.l + 100 * u, B - 95 * u); const ah = aimHome(); stick(touch.aim, ah.x, ah.y);
+  const B = H - Math.max(SA.b - 8, 0); const mh = moveHome(); stick(touch.move, mh.x, mh.y); const ah = aimHome(); stick(touch.aim, ah.x, ah.y);
   const np = !p.down && nearPoi(p), use = !!(np && np.kind !== 'altar' && poiPrompt(np));
   const b1 = slotBlock(p, 1), alt = HEROES[p.hero].alt, b2 = alt ? slotBlock(p, 2) : null;
   const info = { skill: [b1 || 'SKILL', p.tSkill, p.cds[1], !b1], dash: [b2 || (alt ? 'SKILL 2' : 'DASH') + (p.dashMax > 1 ? ' ' + p.dashes : ''), p.dashes > 0 ? 0 : p.dashRe, p.cds[2], !b2], ult: [p.level >= 3 ? 'ULT' : 'Lv 3', p.tUlt, p.cds[3], p.level >= 3], f: ['USE', 0, 0, use],
