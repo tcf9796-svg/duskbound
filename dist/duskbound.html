@@ -2179,11 +2179,16 @@ function toggleAuto() {
 }
 const targetable = e => !e.dead && !e.invuln && !['rod', 'pillar', 'brazier'].includes(e.type) && !(e.type === 'boss' && game.boss && game.boss.hidden);
 function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
+// Right thumb: the aim stick rests in the bottom-right corner (aimHome) and the action buttons sit on an arc around
+// it, so a thumb landing on the stick area never hits a button and the stick's ring never covers one.
+const STICK_R = 52; // stick travel (× touchU)
+function aimHome() { const u = touchU(); return { x: W - SA.r - 96 * u, y: H - Math.max(SA.b - 8, 0) - 92 * u }; }
 function touchButtons() {
-  const u = touchU(), R = W - SA.r, B = H - Math.max(SA.b - 8, 0), hs = hudScale();
-  return [{ id: 'skill', key: 'e', x: R - 205 * u, y: B - 62 * u, r: 30 * u }, { id: 'dash', key: ' ', x: R - 190 * u, y: B - 140 * u, r: 30 * u },
-  { id: 'ult', key: 'q', x: R - 118 * u, y: B - 196 * u, r: 30 * u }, { id: 'f', key: 'f', x: R - 42 * u, y: B - 210 * u, r: 26 * u },
-  { id: 'auto', key: '', x: R - 272 * u, y: B - 112 * u, r: 24 * u }, { id: 'stats', key: '', x: R - 156 * hs, y: SA.t + 130 * hs, r: 18 * hs },
+  const u = touchU(), R = W - SA.r, B = H - Math.max(SA.b - 8, 0), hs = hudScale(), C = aimHome(), A = 125 * u;
+  const arc = (deg, rr) => ({ x: C.x + Math.cos(deg * Math.PI / 180) * A, y: C.y + Math.sin(deg * Math.PI / 180) * A, r: rr * u });
+  return [{ id: 'skill', key: 'e', ...arc(180, 30) }, { id: 'dash', key: ' ', ...arc(213, 30) },
+  { id: 'ult', key: 'q', ...arc(246, 30) }, { id: 'f', key: 'f', ...arc(279, 26) },
+  { id: 'auto', key: '', x: R - 292 * u, y: B - 160 * u, r: 24 * u }, { id: 'stats', key: '', x: R - 156 * hs, y: SA.t + 130 * hs, r: 18 * hs },
   // left of the minimap: pause (solo and co-op)
   { id: 'menu', key: '', x: R - 156 * hs, y: SA.t + 38 * hs, r: 18 * hs }].concat(fsAvailable() && !isFS() && (canFS() || barsShowing()) ? [{ id: 'fs', key: '', x: R - 156 * hs, y: SA.t + 84 * hs, r: 18 * hs }] : []).concat(Voice.micTrack && Voice.mode === 'ptt' && net.mode !== 'solo' ? [{ id: 'talk', key: '', x: SA.l + 44 * u, y: B - 205 * u, r: 28 * u }] : []);
 }
@@ -2195,10 +2200,23 @@ function fsFromGame() {
   onFsButton(() => { if (net.mode === 'solo') game.paused = false; hide(); });
 }
 function touchMenu() { onKey('p'); }
+// Which button a finger landing at (x, y) presses: the nearest one within reach. Use (nothing to use nearby) and the
+// ultimate before level 3 do nothing, so they don't take the touch: it starts the aim stick instead.
+function buttonLive(b) {
+  if (!me) return true;
+  if (b.id === 'f') { const np = !me.down && nearPoi(me); return !!(np && np.kind !== 'altar' && poiPrompt(np)); }
+  if (b.id === 'ult') return me.level >= 3;
+  return true;
+}
+function hitButton(x, y) {
+  let best = null, bd = Infinity;
+  for (const b of touchButtons()) { const d = Math.hypot(x - b.x, y - b.y); if (d < b.r * 1.25 && d - b.r < bd && buttonLive(b)) { bd = d - b.r; best = b; } }
+  return best;
+}
 cv.addEventListener('touchstart', e => {
   e.preventDefault(); initAudio(); if (!touch.on) { touch.on = true; resize(); }
   for (const t of e.changedTouches) {
-    const x = t.clientX, y = t.clientY, b = touchButtons().find(b => Math.hypot(x - b.x, y - b.y) < b.r * 1.25);
+    const x = t.clientX, y = t.clientY, b = hitButton(x, y);
     if (b) { if (b.id === 'menu') touchMenu(); else if (b.id === 'talk') { touch.talk = t.identifier; Voice.setTalking(true); } else if (b.id === 'fs') touch.fs = t.identifier; else if (b.id === 'auto') toggleAuto(); else if (b.id === 'stats') toggleStats(); else pressed[b.key] = true; }
     else if (x < W * 0.45) { if (!touch.move) touch.move = { id: t.identifier, x0: x, y0: y, x, y }; }
     else if (!touch.aim) touch.aim = { id: t.identifier, x0: x, y0: y, x, y };
@@ -2206,14 +2224,18 @@ cv.addEventListener('touchstart', e => {
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
   e.preventDefault();
-  for (const t of e.changedTouches) for (const s of [touch.move, touch.aim]) if (s && s.id === t.identifier) { s.x = t.clientX; s.y = t.clientY; }
+  const m = STICK_R * touchU();
+  for (const t of e.changedTouches) for (const s of [touch.move, touch.aim]) if (s && s.id === t.identifier) {
+    s.x = t.clientX; s.y = t.clientY; const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy);
+    if (l > m) { s.x0 = s.x - dx / l * m; s.y0 = s.y - dy / l * m; } // the ring follows the thumb
+  }
 }, { passive: false });
 function touchEnd(e) {
   for (const t of e.changedTouches) { if (touch.fs === t.identifier) { touch.fs = null; fsFromGame(); } if (touch.talk === t.identifier) { touch.talk = null; Voice.setTalking(false); } if (touch.move && touch.move.id === t.identifier) touch.move = null; if (touch.aim && touch.aim.id === t.identifier) touch.aim = null; }
 }
 cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
 function touchInput() {
-  const p = me, R = 52 * touchU(); let mx = 0, my = 0, aim = null;
+  const p = me, R = STICK_R * touchU(); let mx = 0, my = 0, aim = null;
   if (touch.move) { mx = (touch.move.x - touch.move.x0) / R; my = (touch.move.y - touch.move.y0) / R; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; } else if (l < 0.18) mx = my = 0; }
   const s = touch.aim, dx = s ? s.x - s.x0 : 0, dy = s ? s.y - s.y0 : 0, dl = Math.hypot(dx, dy);
   if (s && dl > 12) { touch.aimA = Math.atan2(dy, dx); const d = 120 + 280 * clamp(dl / R, 0, 1); aim = { x: p.x + Math.cos(touch.aimA) * d, y: p.y + Math.sin(touch.aimA) * d }; }
@@ -3745,10 +3767,10 @@ function drawTouchUI() {
   const c = ctx, p = me, u = touchU(), col = HEROES[p.hero].color;
   const stick = (s, hx, hy) => {
     const x = s ? s.x0 : hx, y = s ? s.y0 : hy; let kx = x, ky = y;
-    if (s) { const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy), m = Math.min(l, 52 * u); if (l) { kx += dx / l * m; ky += dy / l * m; } }
+    if (s) { const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy), m = Math.min(l, STICK_R * u); if (l) { kx += dx / l * m; ky += dy / l * m; } }
     c.globalAlpha = s ? 0.55 : 0.25; c.strokeStyle = '#e8e2d0'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 52 * u, 0, TAU); c.stroke(); circ(c, kx, ky, 22 * u, '#e8e2d0'); c.globalAlpha = 1;
   };
-  const B = H - Math.max(SA.b - 8, 0); stick(touch.move, SA.l + 100 * u, B - 95 * u); stick(touch.aim, W - SA.r - 100 * u, B - 90 * u);
+  const B = H - Math.max(SA.b - 8, 0); stick(touch.move, SA.l + 100 * u, B - 95 * u); const ah = aimHome(); stick(touch.aim, ah.x, ah.y);
   const np = !p.down && nearPoi(p), use = !!(np && np.kind !== 'altar' && poiPrompt(np));
   const b1 = slotBlock(p, 1), alt = HEROES[p.hero].alt, b2 = alt ? slotBlock(p, 2) : null;
   const info = { skill: [b1 || 'SKILL', p.tSkill, p.cds[1], !b1], dash: [b2 || (alt ? 'SKILL 2' : 'DASH') + (p.dashMax > 1 ? ' ' + p.dashes : ''), p.dashes > 0 ? 0 : p.dashRe, p.cds[2], !b2], ult: [p.level >= 3 ? 'ULT' : 'Lv 3', p.tUlt, p.cds[3], p.level >= 3], f: ['USE', 0, 0, use],
