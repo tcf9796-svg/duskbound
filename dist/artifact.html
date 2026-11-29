@@ -226,7 +226,11 @@ const TALENTS = [
   { id: 'facets', hero: 'mira', name: 'Many Facets', desc: 'Decoys last +2s; their shatter deals +40% damage.', max: 2, f: p => p.h.facets = (p.h.facets || 0) + 1 },
   { id: 'glint', hero: 'mira', name: 'Cold Glint', desc: 'Blind Spot bonus +20%.', max: 2, f: p => p.h.glint = (p.h.glint || 0) + 1 },
   { id: 'deepwick', hero: 'lumen', name: 'Deep Wick', desc: '+25 maximum lantern energy, +1 energy per second.', max: 2, f: p => { p.h.deepwick = (p.h.deepwick || 0) + 1; p.lanMax += 25; } },
-  { id: 'kindred', hero: 'lumen', name: 'Kindred Flame', desc: 'Guiding Wisp shields are 50% stronger.', max: 2, f: p => p.h.kindred = (p.h.kindred || 0) + 1 }
+  { id: 'kindred', hero: 'lumen', name: 'Kindred Flame', desc: 'Guiding Wisp shields are 50% stronger.', max: 2, f: p => p.h.kindred = (p.h.kindred || 0) + 1 },
+  // Filler boons: offered once a hero's boons are fully upgraded (and to fill out the three cards when fewer remain).
+  { id: 'vigor', filler: true, name: 'Vigor', desc: '+5 maximum health.', max: 1e9, f: p => { p.maxHp += 5; p.hp = Math.min(p.maxHp, p.hp + 5); } },
+  { id: 'mend', filler: true, name: 'Mending', desc: 'Heal 50 health.', max: 1e9, f: p => heal(p, 50) },
+  { id: 'ward', filler: true, name: 'Warding', desc: 'Gain a 30 shield that lasts until broken.', max: 1e9, f: p => { p.barrier = (p.barrier || 0) + 30; } },
 ];
 const PAL = [
   { name: 'The Thornwood', base: '#2f4a33', spk: ['#3a5a3c', '#284029', '#466b45'], tree: ['#1c3522', '#2a4f31', '#3a6a40'], rock: '#6b7078' },
@@ -324,7 +328,7 @@ const ZH = {
   '<b>Trait</b> — Moonlit: +15% crit and speed at night': '<b>特性</b> — 月照：夜晚暴擊率與速度 +15%',
   'Twin Cuts': '雙刃斬', 'Blade Fan': '刃扇', 'Flit': '掠影', 'Eclipse': '月蝕',
   // boons
-  'Keen Edge': '銳刃', '+15% damage.': '傷害 +15%。',
+  'Vigor': '活力', '+5 maximum health.': '最大生命 +5。', 'Mending': '療癒', 'Heal 50 health.': '回復 50 生命。', 'Warding': '護佑', 'Gain a 30 shield that lasts until broken.': '獲得 30 點護盾，直到被擊破為止。', 'Keen Edge': '銳刃', '+15% damage.': '傷害 +15%。',
   'Quick Hands': '快手', '+12% attack speed.': '攻擊速度 +12%。',
   'Fleet Foot': '疾足', '+8% movement speed.': '移動速度 +8%。',
   'Hearty': '強健', '+25 max health and heal 25.': '最大生命 +25，並回復 25。',
@@ -1898,7 +1902,7 @@ function zoneDR(p) {
 function wispGiven(c, t, amount) { t.mercy = hasT(c, 'merciful') ? { amt: amount, pct: tv(c, 'merciful').pct } : null; }
 function shieldExpired(p) { if (p.mercy && p.shield > 0) heal(p, Math.min(p.shield, p.mercy.amt) * p.mercy.pct); p.mercy = null; }
 // Sunseed Reserve: Daybloom's healing at full health tops up a barrier (kept after nightfall, capped).
-function sunseed(p, perSec, dt) { if (hasT(p, 'sunseed') && perSec > 0) p.barrier = Math.min(tv(p, 'sunseed').cap, (p.barrier || 0) + perSec * dt); }
+function sunseed(p, perSec, dt) { if (hasT(p, 'sunseed') && perSec > 0) p.barrier = Math.max(p.barrier || 0, Math.min(tv(p, 'sunseed').cap, (p.barrier || 0) + perSec * dt)); }
 // Lingering Light ember collected by p.
 function emberCollected(p) {
   if (!hasT(p, 'communion')) return; const v = tv(p, 'communion');
@@ -2128,6 +2132,7 @@ let autoAtk = (() => { try { return localStorage.getItem('duskbound-auto') === '
 let hudAuto = null; // where the desktop AUTO box was drawn (screen pixels), for clicks
 // Stats panel (local player): the totals of every bonus on this hero (boons, weapon, upgrades, shrine blessings).
 // The host computes them (it owns every hero's stats) and sends each guest their own in the snapshot (st).
+let coopPauseUI = false; // the pause screen (or Voice & sound opened from it) is what the overlay shows
 let showStats = (() => { try { return localStorage.getItem('duskbound-stats') === '1'; } catch (e) { return false; } })();
 let hudStats = null; // where the desktop STATS box was drawn (screen pixels), for clicks
 function toggleStats() { showStats = !showStats; try { localStorage.setItem('duskbound-stats', showStats ? '1' : '0'); } catch (e) { } playSfx('pick'); }
@@ -2161,12 +2166,18 @@ function toggleAuto() {
 }
 const targetable = e => !e.dead && !e.invuln && !['rod', 'pillar', 'brazier'].includes(e.type) && !(e.type === 'boss' && game.boss && game.boss.hidden);
 function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
+// Fixed sticks: move bottom-left (moveHome), aim bottom-right (aimHome); the rings never move, the knob points from the
+// ring's centre toward the thumb. The action buttons sit on an arc around the aim stick, never under its ring.
+const STICK_R = 52; // stick travel (× touchU)
+function moveHome() { const u = touchU(); return { x: SA.l + 100 * u, y: H - Math.max(SA.b - 8, 0) - 95 * u }; }
+function aimHome() { const u = touchU(); return { x: W - SA.r - 96 * u, y: H - Math.max(SA.b - 8, 0) - 92 * u }; }
 function touchButtons() {
-  const u = touchU(), R = W - SA.r, B = H - Math.max(SA.b - 8, 0), hs = hudScale();
-  return [{ id: 'skill', key: 'e', x: R - 205 * u, y: B - 62 * u, r: 30 * u }, { id: 'dash', key: ' ', x: R - 190 * u, y: B - 140 * u, r: 30 * u },
-  { id: 'ult', key: 'q', x: R - 118 * u, y: B - 196 * u, r: 30 * u }, { id: 'f', key: 'f', x: R - 42 * u, y: B - 210 * u, r: 26 * u },
-  { id: 'auto', key: '', x: R - 272 * u, y: B - 112 * u, r: 24 * u }, { id: 'stats', key: '', x: R - 156 * hs, y: SA.t + 130 * hs, r: 18 * hs },
-  // left of the minimap: pause in solo, mute in co-op
+  const u = touchU(), R = W - SA.r, B = H - Math.max(SA.b - 8, 0), hs = hudScale(), C = aimHome(), A = 125 * u;
+  const arc = (deg, rr) => ({ x: C.x + Math.cos(deg * Math.PI / 180) * A, y: C.y + Math.sin(deg * Math.PI / 180) * A, r: rr * u });
+  return [{ id: 'skill', key: 'e', ...arc(180, 30) }, { id: 'dash', key: ' ', ...arc(213, 30) },
+  { id: 'ult', key: 'q', ...arc(246, 30) }, { id: 'f', key: 'f', ...arc(279, 26) },
+  { id: 'auto', key: '', x: R - 292 * u, y: B - 160 * u, r: 24 * u }, { id: 'stats', key: '', x: R - 156 * hs, y: SA.t + 130 * hs, r: 18 * hs },
+  // left of the minimap: pause (solo and co-op)
   { id: 'menu', key: '', x: R - 156 * hs, y: SA.t + 38 * hs, r: 18 * hs }].concat(fsAvailable() && !isFS() && (canFS() || barsShowing()) ? [{ id: 'fs', key: '', x: R - 156 * hs, y: SA.t + 84 * hs, r: 18 * hs }] : []).concat(Voice.micTrack && Voice.mode === 'ptt' && net.mode !== 'solo' ? [{ id: 'talk', key: '', x: SA.l + 44 * u, y: B - 205 * u, r: 28 * u }] : []);
 }
 // In-game ⛶ (on finger lift, which browsers accept for full screen): enter directly, or on iPhone show the help
@@ -2176,14 +2187,27 @@ function fsFromGame() {
   if (net.mode === 'solo') game.paused = true;
   onFsButton(() => { if (net.mode === 'solo') game.paused = false; hide(); });
 }
-function touchMenu() { if (net.mode === 'solo') onKey('p'); else if (game.state === 'play' && !game.over) showVoice(hide, true); }
+function touchMenu() { onKey('p'); }
+// Which button a finger landing at (x, y) presses: the nearest one within reach. Use (nothing to use nearby) and the
+// ultimate before level 3 do nothing, so they don't take the touch: it starts the aim stick instead.
+function buttonLive(b) {
+  if (!me) return true;
+  if (b.id === 'f') { const np = !me.down && nearPoi(me); return !!(np && np.kind !== 'altar' && poiPrompt(np)); }
+  if (b.id === 'ult') return me.level >= 3;
+  return true;
+}
+function hitButton(x, y) {
+  let best = null, bd = Infinity;
+  for (const b of touchButtons()) { const d = Math.hypot(x - b.x, y - b.y); if (d < b.r * 1.25 && d - b.r < bd && buttonLive(b)) { bd = d - b.r; best = b; } }
+  return best;
+}
 cv.addEventListener('touchstart', e => {
   e.preventDefault(); initAudio(); if (!touch.on) { touch.on = true; resize(); }
   for (const t of e.changedTouches) {
-    const x = t.clientX, y = t.clientY, b = touchButtons().find(b => Math.hypot(x - b.x, y - b.y) < b.r * 1.25);
+    const x = t.clientX, y = t.clientY, b = hitButton(x, y);
     if (b) { if (b.id === 'menu') touchMenu(); else if (b.id === 'talk') { touch.talk = t.identifier; Voice.setTalking(true); } else if (b.id === 'fs') touch.fs = t.identifier; else if (b.id === 'auto') toggleAuto(); else if (b.id === 'stats') toggleStats(); else pressed[b.key] = true; }
-    else if (x < W * 0.45) { if (!touch.move) touch.move = { id: t.identifier, x0: x, y0: y, x, y }; }
-    else if (!touch.aim) touch.aim = { id: t.identifier, x0: x, y0: y, x, y };
+    else if (x < W * 0.45) { if (!touch.move) { const h = moveHome(); touch.move = { id: t.identifier, x0: h.x, y0: h.y, x, y }; } }
+    else if (!touch.aim) { const h = aimHome(); if (Math.hypot(x - h.x, y - h.y) < STICK_R * touchU() * 2.8) touch.aim = { id: t.identifier, x0: h.x, y0: h.y, x, y }; }
   }
 }, { passive: false });
 cv.addEventListener('touchmove', e => {
@@ -2195,7 +2219,7 @@ function touchEnd(e) {
 }
 cv.addEventListener('touchend', touchEnd); cv.addEventListener('touchcancel', touchEnd);
 function touchInput() {
-  const p = me, R = 52 * touchU(); let mx = 0, my = 0, aim = null;
+  const p = me, R = STICK_R * touchU(); let mx = 0, my = 0, aim = null;
   if (touch.move) { mx = (touch.move.x - touch.move.x0) / R; my = (touch.move.y - touch.move.y0) / R; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; } else if (l < 0.18) mx = my = 0; }
   const s = touch.aim, dx = s ? s.x - s.x0 : 0, dy = s ? s.y - s.y0 : 0, dl = Math.hypot(dx, dy);
   if (s && dl > 12) { touch.aimA = Math.atan2(dy, dx); const d = 120 + 280 * clamp(dl / R, 0, 1); aim = { x: p.x + Math.cos(touch.aimA) * d, y: p.y + Math.sin(touch.aimA) * d }; }
@@ -2965,10 +2989,11 @@ function interact(p) {
   }
 }
 function rollChoice(p) {
-  const pool = TALENTS.filter(t => (!t.hero || t.hero === p.hero) && !(t.dash && HEROES[p.hero].alt) && (p.talents[t.id] || 0) < t.max);
-  if (!pool.length) { p.pending = 0; p.gold += 30; return; }
+  const pool = TALENTS.filter(t => !t.filler && (!t.hero || t.hero === p.hero) && !(t.dash && HEROES[p.hero].alt) && (p.talents[t.id] || 0) < t.max);
   const list = [];
   while (list.length < 3 && pool.length) { const w = pool.map(t => t.hero ? 2 : 1), tot = w.reduce((a, b) => a + b, 0); let r = rand(tot), i = 0; while (i < w.length - 1 && r > w[i]) r -= w[i++]; list.push(pool.splice(i, 1)[0]); }
+  // boons all (or nearly) maxed: the rest of the cards are +5 max health / heal 50 / 30 shield
+  for (const t of TALENTS.filter(t => t.filler)) if (list.length < 3) list.push(t);
   p.choice = list; p.choiceSeq++;
 }
 // ---------- character unlocks ----------
@@ -3041,7 +3066,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v9-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v11-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };
@@ -3305,6 +3330,7 @@ function hostRecv(c, d) {
   if (c.pending) { if (d.t === 'hello') greetClient(c, d); return; }
   if (!net.conns.includes(c)) return;
   if (d.t === 'hero') { const q = net.lobby.find(q => q.id === c.pid); if (q && HEROES[d.hero] && game.state === 'lobby' && ownsHero(sanitizeLoadout(d.lo, d.hero), d.hero)) { q.hero = d.hero; const lo = sanitizeLoadout(d.lo, d.hero); if (lo.valid && q.lo && lo.pid === q.lo.pid) q.lo = lo; if (!partyDiffOk(net.diff)) net.diff = bestCommonDiff(); sendLobby(); showLobby(); } }
+  else if (d.t === 'pause') { const p = players.find(q => q.id === c.pid); if (p && game.state === 'play' && !game.over) coopPause(!!d.on, p.name); }
   else if (d.t === 'i' || d.t === 'pick' || d.t === 'ctpick') {
     const p = players.find(q => q.id === c.pid); if (!p || game.state !== 'play') return;
     if (d.t === 'pick') { if (d.q === p.choiceSeq) applyPick(p, d.i | 0); return; }
@@ -3341,7 +3367,7 @@ function sendSnaps() {
     const cp = players.find(p => p.id === c.pid); if (!cp || !c.inGame) continue;
     const nr = o => Math.abs(o.x - cp.x) < 1150 && Math.abs(o.y - cp.y) < 850;
     c.send({
-      t: 's', g, P, O,
+      t: 's', g, P, O, pz: game.paused ? game.pausedBy || '?' : 0,
       E: enemies.filter(e => !e.dead && nr(e)).map(e => [e.id, ETN.indexOf(e.type), e.x | 0, e.y | 0, r1(e.r), r3(Math.max(0, e.hp / e.maxHp)), e.elite ? 1 : 0, STN.indexOf(e.state), r2(e.a), e.flash > 0 ? 1 : 0, e.slowT > 0 ? 1 : 0, e.poisT > 0 ? 1 : 0, e.dir || 1, e.rootT > 0 ? 1 : 0, e.tid || 0, e.bleed ? 1 : 0, e.mark ? 1 : 0]),
       Q: projs.filter(nr).map(q => [q.x | 0, q.y | 0, q.vx | 0, q.vy | 0, q.r, q.kind, q.color, r2(q.life)]),
       X: hazards.filter(h => Math.abs(h.x - cp.x) < 1700 && Math.abs(h.y - cp.y) < 1400 || h.k === 'tsunami' || h.k === 'wall' || h.k === 'beam').map(hzSnap),
@@ -3397,6 +3423,7 @@ function clientRecv(d) {
   else if (d.t === 's' && world && me) applySnap(d);
 }
 function applySnap(s) {
+  const pz = s.pz ? String(s.pz).slice(0, 20) : ''; if (!!pz !== !!game.paused || (pz && pz !== game.pausedBy)) { game.paused = !!pz; game.pausedBy = pz; showCoopPause(); }
   const g = s.g; game.time = g[0]; game.chapter = g[1]; game.wasNight = !!g[2];
   game.boss = g[3] ? { x: g[3][0], y: g[3][1], hp: g[3][2], maxHp: 1, phase: g[3][3], armor: g[3][4], hidden: !!g[3][5], vuln: !!g[3][8] } : null;
   game.arena = g[3] ? { x: g[3][6], y: g[3][7] } : null;
@@ -3431,6 +3458,7 @@ function applySnap(s) {
   if (s.c && s.c.q !== net.pickedSeq) { me.choice = s.c.ids.map(id => TALENTS.find(t => t.id === id)).filter(Boolean); me.choiceSeq = s.c.q; me.choiceTitle = s.c.title; } else me.choice = null;
 }
 function clientUpdate(dt) {
+  if (game.paused) return; // co-op pause: the host's world is frozen, so is ours
   game.t += dt; const p = me, inp = localInput(), o = net.out;
   night += ((game.wasNight ? 1 : 0) - night) * Math.min(1, dt * 1.3);
   p.tAtk -= dt; p.tSkill -= dt; p.tUlt -= dt; p.dashLock -= dt; p.swing = Math.max(0, p.swing - dt * 6);
@@ -3723,14 +3751,14 @@ function drawTouchUI() {
   const c = ctx, p = me, u = touchU(), col = HEROES[p.hero].color;
   const stick = (s, hx, hy) => {
     const x = s ? s.x0 : hx, y = s ? s.y0 : hy; let kx = x, ky = y;
-    if (s) { const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy), m = Math.min(l, 52 * u); if (l) { kx += dx / l * m; ky += dy / l * m; } }
+    if (s) { const dx = s.x - s.x0, dy = s.y - s.y0, l = Math.hypot(dx, dy), m = Math.min(l, STICK_R * u); if (l) { kx += dx / l * m; ky += dy / l * m; } }
     c.globalAlpha = s ? 0.55 : 0.25; c.strokeStyle = '#e8e2d0'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 52 * u, 0, TAU); c.stroke(); circ(c, kx, ky, 22 * u, '#e8e2d0'); c.globalAlpha = 1;
   };
-  const B = H - Math.max(SA.b - 8, 0); stick(touch.move, SA.l + 100 * u, B - 95 * u); stick(touch.aim, W - SA.r - 100 * u, B - 90 * u);
+  const B = H - Math.max(SA.b - 8, 0); const mh = moveHome(); stick(touch.move, mh.x, mh.y); const ah = aimHome(); stick(touch.aim, ah.x, ah.y);
   const np = !p.down && nearPoi(p), use = !!(np && np.kind !== 'altar' && poiPrompt(np));
   const b1 = slotBlock(p, 1), alt = HEROES[p.hero].alt, b2 = alt ? slotBlock(p, 2) : null;
   const info = { skill: [b1 || 'SKILL', p.tSkill, p.cds[1], !b1], dash: [b2 || (alt ? 'SKILL 2' : 'DASH') + (p.dashMax > 1 ? ' ' + p.dashes : ''), p.dashes > 0 ? 0 : p.dashRe, p.cds[2], !b2], ult: [p.level >= 3 ? 'ULT' : 'Lv 3', p.tUlt, p.cds[3], p.level >= 3], f: ['USE', 0, 0, use],
-    menu: [net.mode === 'solo' ? 'II' : '🎙', 0, 0, true], fs: ['⛶', 0, 0, true], auto: [autoAtk ? 'AUTO ✓' : 'AUTO', 0, 0, autoAtk], stats: ['📊', 0, 0, true], talk: [Voice.transmitting() ? '● ' + T('TALK') : T('TALK'), 0, 0, true] };
+    menu: [game.paused ? '▶' : 'II', 0, 0, true], fs: ['⛶', 0, 0, true], auto: [autoAtk ? 'AUTO ✓' : 'AUTO', 0, 0, autoAtk], stats: ['📊', 0, 0, true], talk: [Voice.transmitting() ? '● ' + T('TALK') : T('TALK'), 0, 0, true] };
   c.textAlign = 'center'; c.textBaseline = 'middle';
   const warnUp = hazards.some(h => h.tel > 0);
   for (const b of touchButtons()) {
@@ -3807,7 +3835,7 @@ function onFsButton(back) {
     '</ol><div class="sub">' + L('Your name and language need setting again there; co-op works the same.', '在主畫面版本中需要重新設定名字與語言；合作模式照常可用。') + '</div><button id="fsok">' + L('Got it', '知道了') + '</button>');
   $('fsok').onclick = back;
 }
-function show(html, soft) { overlay.className = soft ? 'soft' : ''; overlay.innerHTML = html; document.body.classList.toggle('menu', !!$('solo')); }
+function show(html, soft) { coopPauseUI = false; overlay.className = soft ? 'soft' : ''; overlay.innerHTML = html; document.body.classList.toggle('menu', !!$('solo')); }
 function hide() { overlay.className = 'hidden'; overlay.innerHTML = ''; document.body.classList.remove('menu'); }
 function heroCards(sel, compact) {
   let h = '<div class="cards">';
@@ -3934,7 +3962,7 @@ function showProfile(extra) {
   }).join('<br>');
   const ups = Object.entries(P.upgrades).filter(([, v]) => v > 0).map(([k, v]) => T(UPGRADES[k].name) + ' +' + v + UPGRADES[k].unit);
   h += '<br><b>' + L('Upgrades', '強化') + '</b> ' + (ups.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>');
-  const tal = Object.keys(P.talents).filter(k => P.talents[k] > 0).map(k => T((TALENTS.find(t => t.id === k) || { name: k }).name));
+  const tal = Object.keys(P.talents).filter(k => P.talents[k] > 0 && !(TALENTS.find(t => t.id === k) || {}).filler).map(k => T((TALENTS.find(t => t.id === k) || { name: k }).name));
   h += '<br><b>' + L('Starting talents', '初始天賦') + '</b> ' + (tal.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>');
   const rec = P.rewards.slice(-6).reverse();
   h += '<br><b>' + L('Recent chapter rewards', '最近的章節獎勵') + '</b><br>' + (rec.length ? rec.map(r => T('Chapter ' + r.chapter) + ' · ' + T(DIFF(r.diff).name) + ': ' + rar(r.rarity) + (r.item ? ' — ' + T(itemLabel(r.item)) : '')).join('<br>') : '<i>' + L('none yet', '尚無') + '</i>');
@@ -4007,7 +4035,7 @@ function syncChoice() {
   if (key === shownChoice) return; shownChoice = key;
   if (!on) { choiceEl.className = 'hidden'; choiceEl.innerHTML = ''; return; }
   let h = '<h2>' + esc(T(me.choiceTitle || 'Choose')) + '</h2><div class="cards">';
-  me.choice.forEach((t, i) => { const rk = me.talents[t.id] || 0; h += '<div class="card" data-i="' + i + '"><span class="key">' + (i + 1) + '</span><div class="tag"' + (t.hero ? ' style="color:' + HEROES[t.hero].color + '"' : '') + '>' + T(t.hero ? HEROES[t.hero].name : 'Boon') + '</div><h3>' + T(t.name) + '</h3><p>' + T(t.desc) + '</p><div class="pips">' + '●'.repeat(rk + 1) + '○'.repeat(Math.max(0, t.max - rk - 1)) + '</div></div>'; });
+  me.choice.forEach((t, i) => { const rk = me.talents[t.id] || 0; h += '<div class="card" data-i="' + i + '"><span class="key">' + (i + 1) + '</span><div class="tag"' + (t.hero ? ' style="color:' + HEROES[t.hero].color + '"' : '') + '>' + T(t.hero ? HEROES[t.hero].name : 'Boon') + '</div><h3>' + T(t.name) + '</h3><p>' + T(t.desc) + '</p>' + (t.filler ? '' : '<div class="pips">' + '●'.repeat(rk + 1) + '○'.repeat(Math.max(0, t.max - rk - 1)) + '</div>') + '</div>'; });
   choiceEl.className = net.mode === 'solo' ? 'solo' : 'coop'; choiceEl.innerHTML = h + '</div>';
   choiceEl.querySelectorAll('.card').forEach(cd => onTap(cd, () => chooseTalent(+cd.dataset.i)));
 }
@@ -4088,6 +4116,30 @@ async function showVoice(back, soft) {
 // In-game language switch (pause screen, and the co-op Voice & sound screen): the HUD redraws in the new language at once.
 const langBtnHtml = () => '<button id="plang" class="ghost">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>';
 function bindLang(redraw) { if ($('plang')) $('plang').onclick = () => { setLang(LANG === 'zh' ? 'en' : 'zh'); redraw(); }; }
+// ---------- co-op pause ----------
+// Any player can pause the whole party (P / Esc, or the II button) and anyone can resume. The host owns the pause:
+// it stops simulating, sends who paused in every snapshot (pz), and guests freeze and show the same screen.
+function coopPause(on, by) {
+  if (!!game.paused === !!on) return; game.paused = !!on; game.pausedBy = on ? String(by || '').slice(0, 20) || '?' : '';
+  if (!on) { for (const p of players) { p.in.l = false; p.in.skill = p.in.dash = p.in.ult = p.in.interact = false; } }
+  showCoopPause(); if (net.mode === 'host') { net.snapT = 0; }
+}
+function setCoopPause(on) {
+  if (net.mode === 'host') coopPause(on, me ? me.name : net.name);
+  else if (net.mode === 'client' && net.host) { net.host.send({ t: 'pause', on: !!on }); playSfx('pick'); }
+}
+function showCoopPause() {
+  if (net.mode === 'solo' || game.state !== 'play' || game.over) return;
+  if (!game.paused) { if (coopPauseUI) { coopPauseUI = false; hide(); } return; }
+  if (overlay.className !== 'hidden' && !coopPauseUI) return; // another screen (e.g. full-screen help) is open
+  coopPauseUI = true; const mine = me && game.pausedBy === me.name;
+  show('<h2>' + L('Paused', '暫停') + '</h2><div class="sub">' + (mine ? L('You paused the game for everyone.', '你為所有人暫停了遊戲。') : L(esc(game.pausedBy) + ' paused the game.', esc(game.pausedBy) + ' 暫停了遊戲。')) + ' ' + L('Anyone can resume.', '任何人都可以繼續。') + '</div>' +
+    buildHtml(me) + controlsHtml() + '<div class="row"><button id="res">' + L('Resume', '繼續') + '</button><button id="pvoice" class="ghost">' + L('Voice & sound', '語音與音效') + '</button>' + langBtnHtml() + fsRowHtml() + '</div>', true);
+  coopPauseUI = true;
+  $('res').onclick = () => setCoopPause(false);
+  $('pvoice').onclick = () => showVoice(() => { coopPauseUI = true; showCoopPause(); }, true);
+  bindFs(() => showCoopPause()); bindLang(() => showCoopPause());
+}
 const muteLabel = () => AU.muted ? L('Unmute', '取消靜音') : L('Mute', '靜音');
 function onKey(k) {
   if (k === 'r' && game.state === 'play' && me && !game.over) toggleAuto();
@@ -4097,7 +4149,7 @@ function onKey(k) {
   if (n >= 0 && (game.state === 'menu' || game.state === 'lobby')) selectHero(Object.keys(HEROES)[n]);
   else if (n >= 0 && n < 5 && game.state === 'play' && me && me.ctChoice) chooseChapterTalent(n);
   else if (n >= 0 && n < 3 && game.state === 'play') chooseTalent(n);
-  else if ((k === 'p' || k === 'escape') && game.state === 'play' && net.mode !== 'solo' && !game.over && overlay.className === 'hidden') showVoice(hide, true);
+  else if ((k === 'p' || k === 'escape') && game.state === 'play' && net.mode !== 'solo' && !game.over && me && (overlay.className === 'hidden' || coopPauseUI)) setCoopPause(!game.paused);
   else if ((k === 'p' || k === 'escape') && game.state === 'play' && net.mode === 'solo' && !game.over && !(me && (me.choice || me.ctChoice))) {
     game.paused = !game.paused;
     if (game.paused) {
@@ -4118,7 +4170,7 @@ function tick(ts) {
   if (game.state === 'play' && me) {
     if (net.mode === 'client') clientUpdate(dt);
     else if (game.over) updFx(dt);
-    else if (!(net.mode === 'solo' && (game.paused || me.choice || me.ctChoice))) update(dt);
+    else if (!(game.paused || net.mode === 'solo' && (me.choice || me.ctChoice))) update(dt);
     if (net.mode === 'host') { net.snapT -= dt; if (net.snapT <= 0) { net.snapT = NetT.snapIv ? NetT.snapIv(net.conns.length) : 0.05; sendSnaps(); } }
   }
   for (const k in pressed) delete pressed[k];
@@ -4129,4 +4181,25 @@ showMenu(); requestAnimationFrame(frame);
 // online profile: finish a password-reset link if we arrived from one, then sync
 if (Cloud.enabled()) Cloud.fromLink().then(t => { if (t === 'recovery') { cloudUI.mode = 'newpw'; showProfile(); } cloudSync(); });
 if (/[?&]a(=|&|$)/.test(location.search) && !STANDALONE && !window.DUSK_NO_NET) showInstall(() => showMenu());
+// Auto-update (GitHub Pages / Home Screen app): phones, Android Chrome especially, can keep showing an old cached
+// index.html for a while. On load and whenever the app comes back to the front, re-download index.html (cache:
+// 'reload' also refreshes the browser's copy) and, if it names a newer ?v=, reload — only on the main menu, never
+// during a run or in a lobby. The built single-file pages (claude.ai, dist/) have no ?v= and skip this.
+(function autoUpdate() {
+  const tag = document.querySelector('script[src*="game.js?v="]'); if (!tag || !/^https?:$/.test(location.protocol)) return;
+  const mine = +(tag.getAttribute('src').match(/v=(\d+)/) || [0, 0])[1];
+  let busy = false;
+  const check = async () => {
+    if (busy || document.hidden || game.state !== 'menu' || !$('solo') || net.mode !== 'solo') return; busy = true;
+    try {
+      const r = await fetch(location.pathname, { cache: 'reload' }); const v = +((await r.text()).match(/game\.js\?v=(\d+)/) || [0, 0])[1];
+      let tried = ''; try { tried = sessionStorage.getItem('duskbound-upd') || ''; } catch (e) { }
+      if (v > mine && tried !== String(v) && game.state === 'menu' && $('solo') && !(document.activeElement && document.activeElement.tagName === 'INPUT')) {
+        try { sessionStorage.setItem('duskbound-upd', String(v)); } catch (e) { } // one try per version, so a stale CDN can't loop
+        saveName(); location.reload();
+      }
+    } catch (e) { } busy = false;
+  };
+  setTimeout(check, 1500); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();
 </script>

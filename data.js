@@ -95,7 +95,11 @@ const TALENTS = [
   { id: 'facets', hero: 'mira', name: 'Many Facets', desc: 'Decoys last +2s; their shatter deals +40% damage.', max: 2, f: p => p.h.facets = (p.h.facets || 0) + 1 },
   { id: 'glint', hero: 'mira', name: 'Cold Glint', desc: 'Blind Spot bonus +20%.', max: 2, f: p => p.h.glint = (p.h.glint || 0) + 1 },
   { id: 'deepwick', hero: 'lumen', name: 'Deep Wick', desc: '+25 maximum lantern energy, +1 energy per second.', max: 2, f: p => { p.h.deepwick = (p.h.deepwick || 0) + 1; p.lanMax += 25; } },
-  { id: 'kindred', hero: 'lumen', name: 'Kindred Flame', desc: 'Guiding Wisp shields are 50% stronger.', max: 2, f: p => p.h.kindred = (p.h.kindred || 0) + 1 }
+  { id: 'kindred', hero: 'lumen', name: 'Kindred Flame', desc: 'Guiding Wisp shields are 50% stronger.', max: 2, f: p => p.h.kindred = (p.h.kindred || 0) + 1 },
+  // Filler boons: offered once a hero's boons are fully upgraded (and to fill out the three cards when fewer remain).
+  { id: 'vigor', filler: true, name: 'Vigor', desc: '+5 maximum health.', max: 1e9, f: p => { p.maxHp += 5; p.hp = Math.min(p.maxHp, p.hp + 5); } },
+  { id: 'mend', filler: true, name: 'Mending', desc: 'Heal 50 health.', max: 1e9, f: p => heal(p, 50) },
+  { id: 'ward', filler: true, name: 'Warding', desc: 'Gain a 30 shield that lasts until broken.', max: 1e9, f: p => { p.barrier = (p.barrier || 0) + 30; } },
 ];
 const PAL = [
   { name: 'The Thornwood', base: '#2f4a33', spk: ['#3a5a3c', '#284029', '#466b45'], tree: ['#1c3522', '#2a4f31', '#3a6a40'], rock: '#6b7078' },

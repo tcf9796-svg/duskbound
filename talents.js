@@ -188,7 +188,7 @@ function zoneDR(p) {
 function wispGiven(c, t, amount) { t.mercy = hasT(c, 'merciful') ? { amt: amount, pct: tv(c, 'merciful').pct } : null; }
 function shieldExpired(p) { if (p.mercy && p.shield > 0) heal(p, Math.min(p.shield, p.mercy.amt) * p.mercy.pct); p.mercy = null; }
 // Sunseed Reserve: Daybloom's healing at full health tops up a barrier (kept after nightfall, capped).
-function sunseed(p, perSec, dt) { if (hasT(p, 'sunseed') && perSec > 0) p.barrier = Math.min(tv(p, 'sunseed').cap, (p.barrier || 0) + perSec * dt); }
+function sunseed(p, perSec, dt) { if (hasT(p, 'sunseed') && perSec > 0) p.barrier = Math.max(p.barrier || 0, Math.min(tv(p, 'sunseed').cap, (p.barrier || 0) + perSec * dt)); }
 // Lingering Light ember collected by p.
 function emberCollected(p) {
   if (!hasT(p, 'communion')) return; const v = tv(p, 'communion');
