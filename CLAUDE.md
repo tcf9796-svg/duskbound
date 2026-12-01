@@ -17,7 +17,7 @@ solo or co-op for up to 4 players. English and Traditional Chinese. Full design 
 `data.js` content · `i18n.js` translations (`T()` translates English strings at draw time, `L(en, zh)` for whole
 sentences; game logic and network messages stay English) · `meta.js` tunables + profiles, rewards, difficulties
 (pure functions, tested in Node) · `cloud.js` online profiles (Supabase; off when `CLOUD_CONFIG` is empty and on
-the claude.ai page; setup in DESIGN.md, schema in `server/supabase.sql`) · `art.js` · `audio.js` · `voice.js` · `bosses.js` · `talents.js` chapter talent effects ·
+the claude.ai page; setup in DESIGN.md, schema in `server/supabase.sql`) · `art.js` · `audio.js` · `voice.js` · `bosses.js` · `talents.js` chapter talent effects · `homeart.js` home-screen artwork (embedded JPEG) ·
 `game.js` simulation, networking, UI ·
 `index.html` loads them in that order with a `?v=N` cache-busting number.
 
@@ -49,6 +49,8 @@ node tests/e2e/lang.test.js
 node tests/e2e/fillers.test.js
 node tests/e2e/pause-coop.test.js
 node tests/e2e/touchlayout.test.js
+node tests/e2e/meow.test.js
+node tests/e2e/home.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -72,6 +74,10 @@ page by republishing `dist/artifact.html` to the URL above.
   Gorath, Raivolt, Nezha, getting harder in that order. Telegraph every damaging attack (>= 0.4 s), keep safe gaps,
   apply difficulty and party scaling once and no chapter multiplier, keep every boss beatable solo with the starting
   heroes. Host runs the boss; guests apply pull/cage/slow locally. See DESIGN.md "Chapter bosses".
+- Hidden boss Meow Meow (the user's tuxedo kitten, original art in `bosses.js`): hidden Chapter 6 "The Moonlit Den",
+  reached only after Chapter 5 on Inferno ("Follow the pawprints" on the DAWN screen; host chooses). The hardest boss:
+  9 lives (`hp` is per life; losing one is a telegraphed gap shockwave), 3 phases by lives left (`phaseAt`). Defeat ends
+  the run with the PURR screen and counts `PROFILE.meow` once per run (`recordMeow`, merged by max).
 - Chapters 4–5 biomes are placeholders (palettes only).
 - Six heroes: Bramble, Wick, Vesper (everyone has them) and the unlockable Rowan, Mira and Lumen, unlocked for good
   by a campaign clear (all five chapters): Nightmare → Rowan, Hell → Mira, Inferno → Lumen (`CLEAR_HEROES` in
@@ -80,7 +86,7 @@ page by republishing `dist/artifact.html` to the URL above.
   host only lets a guest play a hero their profile owns. Rowan and Lumen cast a second skill from the dash slot.
 - The boss is unsealed early by standing in the altar ring for `UNSEAL_TIME` (5 s, `data.js`), not by pressing F;
   any living player counts, the host keeps the time, progress drains when the ring is empty.
-- Network messages changed: `PEER_PREFIX` is `duskbound-v11-`. Bump it whenever messages change.
+- Network messages changed: `PEER_PREFIX` is `duskbound-v12-`. Bump it whenever messages change.
 - Work happens on a branch, then a pull request into `main`. Pull before starting, so PC and phone sessions don't
   drift apart again.
 - Online profiles merge, never overwrite (`mergeProfiles`); sign-in is email + password with no email
@@ -93,6 +99,13 @@ page by republishing `dist/artifact.html` to the URL above.
   ring; an idle Use or a locked ultimate doesn't take a touch (it goes to the aim stick). Both sticks are FIXED (decided
   2026-11-29): rings stay at `moveHome()` / `aimHome()`, the knob points toward the thumb; the aim stick only takes
   touches within 2.8 × its radius of its centre.
+- Home screen (首頁, `showHome`, decided 2026-12-01): the first screen — the user's artwork (`homeart.js`) on the left, a
+  panel with guest play, Sign in / Create account tabs (Cloud email + password), password eye, Forgot password. Signed
+  in: account + Play. claude.ai page: Play only. The main menu has a Home button; tests step past it in the harness.
+- Menu look (decided 2026-12-01): hero select, lobby (room-code + players card, gold bar) and profile use the `scene` overlay (home artwork darkened behind),
+  `sceneTop()` (DUSKBOUND logo = Home, language + full screen), gold-framed panels; hero cards show portrait + name only,
+  details for the tapped hero in `#hdet`; profile is two columns of cards (online, difficulties, upgrades, chapter log |
+  weapons, backup / restore).
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

@@ -26,7 +26,11 @@ const BOSSES = [
   { id: 'raivolt', element: 'Lightning', name: 'Raivolt', title: 'the Storm Sovereign', hp: 6000, dmg: 35, spd: 120, r: 54, gap: [1.2, 1.8], rec: 1.1, color: '#b98cff',
     phase2: 'The Masks Take Flight', rods: 3, mask: { hp: 0.07, n: 3, armorPer: 0.2, beamEvery: 2.6, maxBeams: 2 } },
   { id: 'nezha', element: 'Fire', name: 'Nezha', title: 'the Blazing Lotus Prince', hp: 8000, dmg: 40, spd: 150, r: 44, gap: [1.0, 1.5], rec: 1.3, color: '#ff7a3d',
-    phase2: 'Lotus Ascension', braziers: 4, relight: 15 }
+    phase2: 'Lotus Ascension', braziers: 4, relight: 15 },
+  // Hidden Chapter 6 (Inferno only, after Nezha): the hardest boss. hp is PER LIFE; she has nine. Phases by lives left:
+  // 9-7 phase 1, 6-4 phase 2 (phaseAt[0]), 3-1 phase 3 (phaseAt[1]). gapMul / recMul: pause and recovery x per phase.
+  { id: 'meowmeow', hidden: true, element: 'Moon', name: 'Meow Meow', title: 'the Nine-Lived', hp: 1700, lives: 9, dmg: 46, spd: 175, r: 46, gap: [0.9, 1.3], rec: 1.0, color: '#f4f0ff',
+    phaseAt: [6, 3], gapMul: [1, 0.82, 0.66], recMul: [1, 0.9, 0.8], phase2: 'Night Prowler', phase3: 'The Ninth Life' }
 ];
 const bossCfg = ch => BOSSES[Math.max(0, Math.min(BOSSES.length - 1, (ch || 1) - 1))];
 
@@ -120,7 +124,7 @@ function makeBoss(e) {
   e.hp = e.maxHp = bossHp(C.hp);
   e.dmg = C.dmg * DIFF(game.diff).dmg * partyMul(PARTY_SCALE.dmgPerExtra);
   e.phase = 1; e.armor = C.armor || 0; e.state = 'chase'; e.t = 2.5; e.script = null; e.last = '';
-  e.healed = 0; e.waves = 0; e.lastSum = 0; e.breakT = 0; e.hidden = false;
+  e.healed = 0; e.waves = 0; e.lastSum = 0; e.breakT = 0; e.hidden = false; e.lives = C.lives || 1;
   game.arena = { x: e.x, y: e.y };
   const A = game.arena;
   if (C.id === 'gorath') for (let i = 0; i < C.pillar.n; i++) { const q = arenaPoint(A.x, A.y, 180, 420); spawnSummon('pillar', q.x, q.y, 1, { invuln: true, anchor: true }); }
@@ -173,6 +177,32 @@ function atk(b, name, tg) {
     case 'lotus': { const N = 8, safe0 = randi(0, N - 1), s = [];
       for (let w = 0; w < (P2 ? 4 : 3); w++) s.push([w * 1.25, () => { const safe = (safe0 + w) % N; for (let i = 0; i < N; i++) if (i !== safe) addHz({ k: 'petal', x: b.x, y: b.y, a: i * TAU / N, r: 460, r0: 40, w: TAU / N / 2, tel: 1.0, act: 0.15, dmg: D * 1.0, col: 5 }); }]);
       s.push([(P2 ? 4 : 3) * 1.25 + 0.4, () => { }]); b.still = (P2 ? 4 : 3) * 1.25 + 1.2; return s; }
+    // ----- Meow Meow (hidden)
+    case 'pounce': { const n = b.phase >= 2 ? 2 : 1, tel = b.phase === 3 ? 0.55 : 0.7, s = []; let t0 = 0; // (the script clock waits while she dashes)
+      for (let i = 0; i < n; i++) {
+        s.push([t0, () => { b.face = angTo(b, tg); addHz({ k: 'line', x: b.x, y: b.y, a: b.face, r: 560, w: b.r, tel, act: 0, col: 6 }); }]);
+        s.push([t0 + tel, () => { b.dash = { a: b.face, v: 900, t: 0.62, dmg: D * 1.2, hit: new Set() }; sfx('dash', b); }]);
+        s.push([t0 + tel + 0.01, () => { addHz({ k: 'circ', x: b.x, y: b.y, r: 85, tel: 0.6, act: 0.1, dmg: D * 0.8, col: 6 }); }]); // lands: paws slam
+        t0 += tel + 0.7;
+      }
+      s.push([t0 + 0.2, () => { }]); return s; }
+    case 'swipe': { const n = 2 + b.phase, s = [];
+      for (let i = 0; i < n; i++) s.push([i * 0.45, () => { b.face = angTo(b, tg); addHz({ k: 'cone', x: b.x, y: b.y, a: b.face + (i % 2 ? 0.25 : -0.25), r: 200, w: 0.85, tel: 0.5, act: 0.12, dmg: D * 0.8, col: 6 }); }]);
+      s.push([n * 0.45 + 0.4, () => { }]); return s; }
+    case 'yarn': return [[0, () => { const n = 1 + b.phase; for (let i = 0; i < n; i++) { const q = alive()[i % alive().length] || tg, a = rand(TAU), sx = q.x - Math.cos(a) * 520, sy = q.y - Math.sin(a) * 520; addHz({ k: 'runner', x: sx, y: sy, a, r: 1040, w: 36, s: 0, v: 560, tel: 1.0 + i * 0.4, act: 2, dmg: D * 0.9, col: 6 }); } sfx('warn', b); }], [1.4, () => { }]];
+    case 'hairball': return [[0, () => { const extra = (b.phase - 1) * 2; for (const q of alive()) addHz({ k: 'circ', x: q.x, y: q.y, r: 78, tel: 1.0, act: 0.1, dmg: D * 1.0, col: 6, onStart: h => { burst(h.x, h.y, '#cfc6b8', 14, 240, 5); sfx('boom', h); } });
+      for (let i = 0; i < extra; i++) { const q = pick(alive()) || tg, a = rand(TAU), d = rand(120, 240); addHz({ k: 'circ', x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, r: 78, tel: 1.15 + i * 0.12, act: 0.1, dmg: D * 1.0, col: 6 }); } }], [1.5, () => { }]];
+    case 'yowl': return [[0, () => { sfx('boss', b); for (let i = 0; i < b.phase; i++) addHz({ k: 'shock', x: b.x, y: b.y, r0: 70, s: 0, v: 260, w: 16, tel: 0.7 + i * 0.85, act: 1.8, dmg: D * 0.8, g: (o => [0, 1, 2].map(j => o + j * TAU / 3))(rand(TAU)), gw: 0.4, col: 6 }); }], [0.9 + 0.85 * b.phase, () => { }]];
+    case 'zoomies': { const n = b.phase === 3 ? 4 : 3, s = []; let t0 = 0;
+      for (let i = 0; i < n; i++) {
+        s.push([t0, () => { const q = pick(alive()) || tg; b.face = angTo(b, { x: q.x + rand(-60, 60), y: q.y + rand(-60, 60) }); addHz({ k: 'line', x: b.x, y: b.y, a: b.face, r: 500, w: b.r, tel: 0.55, act: 0, col: 6 }); }]);
+        s.push([t0 + 0.55, () => { b.dash = { a: b.face, v: 1000, t: 0.5, dmg: D * 1.0, hit: new Set() }; sfx('dash', b); }]);
+        t0 += 0.57;
+      }
+      s.push([t0 + 0.5, () => { }]); return s; }
+    case 'nova': { const N = 9, safe0 = randi(0, N - 1), dir = Math.random() < 0.5 ? 1 : -1, s = [];
+      for (let w = 0; w < 3; w++) s.push([w * 1.2, () => { const safe = (safe0 + dir * w + N) % N; for (let i = 0; i < N; i++) if (i !== safe) addHz({ k: 'petal', x: b.x, y: b.y, a: i * TAU / N, r: 480, r0: 40, w: TAU / N / 2, tel: 1.0, act: 0.15, dmg: D * 1.0, col: 6 }); }]);
+      s.push([3 * 1.2 + 0.4, () => { }]); b.still = 3 * 1.2 + 1.2; return s; }
   }
   return [[0, () => { }]];
 }
@@ -182,14 +212,30 @@ function ringThrow(b, tg, D) { const a = angTo(b, tg); addHz({ k: 'line', x: b.x
 // Shown above the boss when an attack starts (readability, and the names from the design).
 const ATK_NAMES = { hammer: 'Branch Hammer', roots: 'Root Pursuit', prison: 'Vine Prison', thorns: 'Thorn Volley', trident: 'Trident Breaker', tidal: 'Tidal Crossing', whirlpool: 'Whirlpool Prison',
   judgment: "Ocean's Judgment", seahorse: 'Sea-horse Charge', boulders: 'Boulder Throw', seismic: 'Seismic Slam', charge: 'Colossus Charge', sweep: 'Storm Sweep', marks: 'Lightning Mark', chain: 'Chain Lightning',
-  spear: 'Fire-Tipped Spear', wheels: 'Wind-Fire Wheels', ring: 'Universe Ring', sash: 'Red Sash', lotus: 'Blazing Lotus' };
+  spear: 'Fire-Tipped Spear', wheels: 'Wind-Fire Wheels', ring: 'Universe Ring', sash: 'Red Sash', lotus: 'Blazing Lotus',
+  pounce: 'Pounce', swipe: 'Claw Flurry', yarn: 'Yarn Tumble', hairball: 'Hairball Barrage', yowl: 'Midnight Yowl', zoomies: 'Zoomies', nova: 'Nine Lives Nova' };
 const ATTACKS = {
   elderoot: [['hammer', 'roots', 'prison', 'thorns'], ['hammer', 'roots', 'prison', 'thorns', 'hammer']],
   poseidon: [['trident', 'tidal', 'whirlpool', 'judgment'], ['trident', 'tidal', 'whirlpool', 'judgment', 'seahorse', 'seahorse']],
   gorath: [['boulders', 'seismic', 'charge', 'charge'], ['boulders', 'seismic', 'charge']],
   raivolt: [['sweep', 'marks', 'chain'], ['sweep', 'marks', 'chain', 'marks']],
-  nezha: [['spear', 'wheels', 'ring', 'sash', 'lotus'], ['spear', 'wheels', 'ring', 'sash', 'lotus', 'wheels']]
+  nezha: [['spear', 'wheels', 'ring', 'sash', 'lotus'], ['spear', 'wheels', 'ring', 'sash', 'lotus', 'wheels']],
+  meowmeow: [['pounce', 'swipe', 'yarn', 'hairball', 'yowl'], ['pounce', 'swipe', 'yarn', 'hairball', 'yowl', 'zoomies'], ['pounce', 'swipe', 'yarn', 'hairball', 'yowl', 'zoomies', 'nova', 'nova']]
 };
+// Phase multipliers for the pause between attacks and the recovery after one (Meow Meow has three phases).
+const gapMul = e => e.cfg.gapMul ? e.cfg.gapMul[e.phase - 1] : e.phase === 2 ? 0.75 : 1;
+const recMul = e => e.cfg.recMul ? e.cfg.recMul[e.phase - 1] : e.phase === 2 ? 0.85 : 1;
+// Nine lives: called instead of dying while lives remain. She lands on her feet (a telegraphed shockwave with gaps),
+// is untouchable for a moment, and comes back with a fresh life; phases change by lives left.
+function bossLoseLife(e) {
+  const C = e.cfg; e.lives--; e.hp = e.maxHp; e.script = null; e.dash = null; e.still = 0; e.poisT = 0;
+  e.state = 'b_tel'; e.t = 1.4; e.invuln = true; hazards = hazards.filter(h => h.tel <= 0); // pending warnings are cancelled
+  const ph = e.lives <= C.phaseAt[1] ? 3 : e.lives <= C.phaseAt[0] ? 2 : 1;
+  burst(e.x, e.y, '#f4f0ff', 36, 340, 6); sfx('boss', e); shake(12, e); ring(e.x, e.y, 160, '#ff9ad6');
+  if (ph !== e.phase) { e.phase = ph; e.r = C.r * (1 + 0.08 * (ph - 1)); banner(ph === 2 ? C.phase2 : C.phase3, C.name, 2.6); }
+  else banner('A life lost — ' + e.lives + ' left', C.name, 1.8);
+  addHz({ k: 'shock', x: e.x, y: e.y, r0: 60, s: 0, v: 260, w: 16, tel: 1.0, act: 1.6, dmg: e.dmg * 0.6, g: (o => [0, 1, 2].map(j => o + j * TAU / 3))(rand(TAU)), gw: 0.42, col: 6 });
+}
 
 // ---------- the boss brain (host only) ----------
 // Returns [mx, my] movement for this frame.
@@ -200,7 +246,7 @@ function bossThink(e, dt, p) {
   e.vuln = e.state === 'b_rec'; if (e.face !== undefined) e.a = e.face;
   bossArmor(e);
   // phase 2, exactly once
-  if (e.phase === 1 && e.hp < e.maxHp * BOSS_PHASE2) {
+  if (!C.lives && e.phase === 1 && e.hp < e.maxHp * BOSS_PHASE2) {
     e.phase = 2; e.script = null; e.dash = null; e.state = 'b_tel'; e.t = 1.6; e.invuln = true; e.r = C.r * 1.15;
     banner(C.phase2, C.name, 2.6); sfx('boss', e); shake(12, e); ring(e.x, e.y, 200, C.color);
     if (C.id === 'elderoot') e.lastSum = -99;
@@ -226,11 +272,11 @@ function bossThink(e, dt, p) {
     return [mx, my];
   }
   if (e.state === 'b_tel') { if ((e.t -= dt) <= 0) { e.invuln = false; e.state = 'chase'; e.t = 0.8; } return [0, 0]; }
-  if (e.state === 'b_rec') { if ((e.t -= dt) <= 0) { e.state = 'chase'; const g = C.gap; e.t = rand(g[0], g[1]) * (e.phase === 2 ? 0.75 : 1); } return [0, 0]; }
+  if (e.state === 'b_rec') { if ((e.t -= dt) <= 0) { e.state = 'chase'; const g = C.gap; e.t = rand(g[0], g[1]) * gapMul(e); } return [0, 0]; }
   if (e.script) {
     e.st += dt;
     while (e.script.length && e.script[0][0] <= e.st) { const [, f] = e.script.shift(); f(); }
-    if (!e.script.length) { e.script = null; e.state = 'b_rec'; e.t = C.rec * (e.phase === 2 ? 0.85 : 1); }
+    if (!e.script.length) { e.script = null; e.state = 'b_rec'; e.t = C.rec * recMul(e); }
     return [0, 0];
   }
   // chase and pick the next attack
@@ -309,7 +355,7 @@ function summonThink(e, dt, p) {
 function bossLinkHit(e, d) { if (!e.link) return false; const b = enemies.find(o => o.id === e.link && !o.dead); if (b) { b.hp -= d; b.flash = 0.1; if (b.hp <= 0) killEnemy(b, null); } return true; }
 
 // ---------- drawing ----------
-const HZCOL = ['220,60,255', '150,210,90', '90,190,255', '230,180,100', '200,150,255', '255,120,50'];
+const HZCOL = ['220,60,255', '150,210,90', '90,190,255', '230,180,100', '200,150,255', '255,120,50', '255,140,210'];
 function drawHazards(c) {
   for (const h of hazards) {
     const warn = h.tel > 0, rgb = HZCOL[h.col || 0], k = warn ? 1 - clamp(h.tel / (h.tmax || 1), 0, 1) : 1, pulse = 0.5 + 0.5 * Math.sin(game.t * 14);
@@ -337,7 +383,7 @@ function drawHazards(c) {
 const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier']);
 // Boss art: original, drawn in code, one design per chapter. (Placeholder-quality: simple shapes, no sprites yet.)
 function drawBossBody(c, e) {
-  const C = bossCfg(game.chapter), t = game.t + (e.ph || 0), P2 = game.boss && game.boss.phase === 2, fl = e.dir || 1, s = e.r / 50;
+  const C = bossCfg(game.chapter), t = game.t + (e.ph || 0), P2 = game.boss && game.boss.phase >= 2, P3 = game.boss && game.boss.phase === 3, fl = e.dir || 1, s = e.r / 50;
   if (game.boss && game.boss.hidden) return;
   c.save(); c.translate(e.x, e.y); c.scale(s, s);
   ell(c, 0, 40, 46, 14, 'rgba(0,0,0,.35)');
@@ -390,6 +436,29 @@ function drawBossBody(c, e) {
       c.strokeStyle = '#f3c84a'; c.lineWidth = 3; c.beginPath(); c.arc(0, -12 + bob, 9, 0.2, Math.PI - 0.2); c.stroke();
       c.save(); c.rotate(e.a || 0); c.strokeStyle = '#8a5a2a'; c.lineWidth = 3; c.beginPath(); c.moveTo(4, 0); c.lineTo(58, 0); c.stroke(); c.fillStyle = '#ffd27a'; c.beginPath(); c.moveTo(58, -5); c.lineTo(72, 0); c.lineTo(58, 5); c.fill();
       for (let i = 0; i < 4; i++) circ(c, 66 + rand(-4, 4), rand(-5, 5), rand(2, 5), 'rgba(255,' + randi(90, 180) + ',40,.7)'); c.restore();
+      break;
+    }
+    case 'meowmeow': { // a black-and-white tuxedo kitten: black ears and mask, white blaze and muzzle, pink nose, a tiny
+      // black spot by the mouth, black patches on the front legs, white paws. Phase 2: ghost tails; phase 3: moon aura.
+      if (P3) { const g = c.createRadialGradient(0, -6, 10, 0, -6, 70); g.addColorStop(0, 'rgba(255,150,220,.35)'); g.addColorStop(1, 'rgba(255,150,220,0)'); c.fillStyle = g; c.beginPath(); c.arc(0, -6, 70, 0, TAU); c.fill(); }
+      const tails = P3 ? 3 : P2 ? 2 : 1;
+      for (let i = 0; i < tails; i++) { const sw = Math.sin(t * 3 + i * 1.7) * 0.5, side = i % 2 ? -1 : 1; c.globalAlpha = i ? 0.35 : 1; c.strokeStyle = i ? '#b9a6ff' : '#141414'; c.lineWidth = 9; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(side * 14, 22); c.quadraticCurveTo(side * (38 + 8 * i), 24 + sw * 20, side * (34 + 10 * i), -6 + sw * 16 - i * 8); c.stroke(); c.globalAlpha = 1; }
+      ell(c, 0, 12 + bob * 0.5, 26, 22, '#f6f4ef'); // body
+      ell(c, -14, 8 + bob * 0.5, 9, 12, '#1a1a1a'); // back patch
+      for (const sx of [-1, 1]) { c.fillStyle = '#161616'; rr(c, sx * 11 - 6, 10 + bob * 0.5, 12, 18, 5); c.fill(); c.fillStyle = '#f6f4ef'; rr(c, sx * 11 - 7, 24, 14, 10, 5); c.fill(); c.fillStyle = '#e9a8b4'; for (let k = -1; k <= 1; k++) circ(c, sx * 11 + k * 3.5, 31, 1.4, '#e9a8b4'); }
+      const hy = -22 + bob;
+      for (const sx of [-1, 1]) { c.fillStyle = '#141414'; c.beginPath(); c.moveTo(sx * 6, hy - 14); c.lineTo(sx * 22, hy - 38); c.lineTo(sx * 22, hy - 6); c.fill(); c.fillStyle = '#d98a9a'; c.beginPath(); c.moveTo(sx * 10, hy - 14); c.lineTo(sx * 19, hy - 30); c.lineTo(sx * 19, hy - 10); c.fill(); }
+      circ(c, 0, hy, 22, '#141414'); // head: black mask
+      c.fillStyle = '#f6f4ef'; c.beginPath(); c.moveTo(-5, hy - 20); c.lineTo(5, hy - 20); c.lineTo(11, hy + 2); c.lineTo(-11, hy + 2); c.fill(); // white blaze
+      ell(c, 0, hy + 9, 16, 12, '#f6f4ef'); // muzzle and chin
+      const glow = P3 ? '#ff7ad0' : P2 ? '#e7d36a' : '#c9b46a';
+      for (const sx of [-1, 1]) { circ(c, sx * 9 + fl, hy - 3, 6.5, glow); ell(c, sx * 9 + fl * 1.5, hy - 3, P2 ? 1.8 : 4.2, 5.5, '#0c0c0c'); circ(c, sx * 9 + fl - 2, hy - 5, 1.5, '#fff'); }
+      c.fillStyle = '#f2a0b0'; c.beginPath(); c.moveTo(-4, hy + 4); c.lineTo(4, hy + 4); c.lineTo(0, hy + 8); c.fill(); // pink nose
+      c.strokeStyle = '#7a4a55'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(0, hy + 8); c.quadraticCurveTo(-4, hy + 13, -7, hy + 11); c.moveTo(0, hy + 8); c.quadraticCurveTo(4, hy + 13, 7, hy + 11); c.stroke();
+      circ(c, 7, hy + 9, 1.6, '#141414'); // the little spot by the mouth
+      c.fillStyle = '#fff'; c.beginPath(); c.moveTo(3, hy + 12); c.lineTo(5, hy + 12); c.lineTo(4, hy + 15); c.fill(); // tiny fang
+      c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1; for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(sx * 10, hy + 8 + k * 2); c.lineTo(sx * 30, hy + 4 + k * 5); c.stroke(); }
       break;
     }
   }

@@ -107,7 +107,9 @@ const PAL = [
   { name: 'The Ashen Reach', base: '#43322f', spk: ['#54403a', '#352624', '#6a4a3c'], tree: ['#251a1a', '#472823', '#70392a'], rock: '#7a6c62' },
   // Chapters 4-5: PLACEHOLDER biomes. New palettes only; they reuse the existing enemies and the Gloam Stag boss.
   { name: 'The Storm Heights', placeholder: true, base: '#2e3148', spk: ['#3b3f5c', '#232638', '#4b4f72'], tree: ['#1d2033', '#2f3350', '#4a4f78'], rock: '#8a8fa8' },
-  { name: 'The Ember Court', placeholder: true, base: '#46261f', spk: ['#5a3026', '#331a15', '#6e3a28'], tree: ['#2a1410', '#4a2218', '#7a3420'], rock: '#7a6258' }
+  { name: 'The Ember Court', placeholder: true, base: '#46261f', spk: ['#5a3026', '#331a15', '#6e3a28'], tree: ['#2a1410', '#4a2218', '#7a3420'], rock: '#7a6258' },
+  // Hidden Chapter 6 (Inferno, after Nezha): Meow Meow's den
+  { name: 'The Moonlit Den', base: '#2a2640', spk: ['#363152', '#211d33', '#46406a'], tree: ['#1a1730', '#2c2850', '#4a4278'], rock: '#9a94b8' }
 ];
 const DAY = 65, NIGHT = 45, CYCLE = DAY + NIGHT, DAYS = 3, TOTAL = CYCLE * DAYS;
 // Unsealing the boss early: a living player must stand inside the altar ring (UNSEAL_RADIUS) for UNSEAL_TIME seconds.
