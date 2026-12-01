@@ -1001,7 +1001,10 @@ function chapterComplete() {
     const claim = key + ':' + pid;
     let r = net.claims.get(claim);
     if (!r) {
-      const roll = CHAPTER_REWARDS.roll ? rollReward({ ...(p.lo || {}), chapter: game.chapter }) : { rarity: null, item: null }; r = { claim, pid, id: p.id, name: p.name, rarity: roll.rarity, item: roll.item, ch: game.chapter, diff: game.diff, run: game.runId, final: game.over === 'final', meow: game.over === 'meow' }; net.claims.set(claim, r);
+      const drop = CHAPTER_REWARDS.roll ? null : rollWeaponDrop(p.hero, (p.lo && p.lo.weapons) || [], game.diff, game.chapter); // boss weapon drop
+      const roll = CHAPTER_REWARDS.roll ? rollReward({ ...(p.lo || {}), chapter: game.chapter }) : drop ? { rarity: WEAPONS[drop].rarity, item: 'w:' + drop } : { rarity: null, item: null };
+      if (drop && p.lo) p.lo.weapons = (p.lo.weapons || []).concat(drop); /* the next boss this run offers the tier after it */
+      r = { claim, pid, id: p.id, name: p.name, rarity: roll.rarity, item: roll.item, ch: game.chapter, diff: game.diff, run: game.runId, final: game.over === 'final', meow: game.over === 'meow' }; net.claims.set(claim, r);
       // chapter talent pick: earned with this roll's result (CHAPTER_TALENT in meta.js); once per claim, never rerolled
       if (earnsChapterTalent(r.item, game.chapter)) { r.ct = 1; p.ctPending = (p.ctPending || 0) + 1; }
     }
@@ -1022,7 +1025,8 @@ function receiveReward(m) {
   const valid = m.rarity === null || (RARITIES.includes(m.rarity) && typeof m.item === 'string' && (m.item === 'keepsake' || itemAvailable(m.item, { weapons: [], talents: {}, upgrades: {}, characters: [], chapter: 99 }) || /^u:/.test(m.item)));
   if (!valid) return;
   if (grantReward(PROFILE, m.claim, m.rarity, m.rarity ? m.item : null, { chapter: m.ch, diff: m.diff })) {
-    if (m.rarity) banner(rarityName(m.rarity) + ' reward', itemLabel(m.item), 4, me && me.id);
+    if (m.rarity && /^w:/.test(m.item || '') && !CHAPTER_REWARDS.roll) banner('Weapon upgrade!', T(rarityName(m.rarity)) + ' · ' + T(WEAPONS[m.item.slice(2)] ? WEAPONS[m.item.slice(2)].name : m.item), 4.5, me && me.id);
+    else if (m.rarity) banner(rarityName(m.rarity) + ' reward', itemLabel(m.item), 4, me && me.id);
   }
   if (m.meow && recordMeow(PROFILE, m.run)) setTimeout(() => banner('Meow Meow defeated', 'Hidden boss · Inferno', 5), 1200);
   if (m.final) {
@@ -1045,7 +1049,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v12-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v13-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };
@@ -1938,9 +1942,9 @@ function showLobby() {
   h += '</div></div>' + heroCards(net.hero, true);
   h += '<div class="bar">' + (host ? '<label class="fld"><span>' + L('Difficulty', '難度') + '</span>' + diffSelect('diffsel', partyDiffOk, true) + '</label>' : '<span class="fld">' + L('Difficulty: ', '難度：') + T(DIFF(net.diff).name) + '</span>') +
     (host ? '<button id="start" class="gold">' + (net.lobby.length > 1 ? L('Set out (' + net.lobby.length + ' players)', '出發（' + net.lobby.length + ' 人）') : L('Set out alone', '獨自出發')) + '</button>' : '<span class="wait">' + L('Waiting for the host to set out…', '等待房主出發…') + '</span>') +
-    (NetT.voice ? '<button id="voiceb" class="ghost">🎙 ' + L('Voice', '語音') + '</button>' : '') + '<span class="vsep"></span><button id="leave" class="ghost">' + L('Leave', '離開') + '</button></div>' +
+    '<span class="vsep"></span><button id="leave" class="ghost">' + L('Leave', '離開') + '</button></div>' +
     (host ? '<div class="hdet">' + L('Only difficulties every player has unlocked.', '只能選擇所有人都已解鎖的難度。') + '</div>' : '');
-  show(h, false, 'scene'); bindHeroCards(selectHero); bindScene(showLobby, null); if ($('voiceb')) $('voiceb').onclick = () => showVoice(showLobby);
+  show(h, false, 'scene'); bindHeroCards(selectHero); bindScene(showLobby, null);
   if (host) { $('start').onclick = startHosted; $('diffsel').onchange = e => { if (partyDiffOk(e.target.value)) { setDiff(e.target.value); sendLobby(); } showLobby(); }; }
   $('leave').onclick = () => { leaveNet(); showMenu(); };
 }
@@ -2117,8 +2121,8 @@ function chooseTalent(i) {
 function showEnd() {
   if (!me) return;
   const st = '<div class="stats">' + players.map(p => esc(p.name) + ' — ' + T(HEROES[p.hero].name) + ' · ' + L('Lv ', '等級 ') + p.level + ' · ' + L(p.kills + ' slain', '擊殺 ' + p.kills)).join('<br>') + '<br>' + T('Chapter ' + game.chapter) + '</div>';
-  const rws = game.rewards && (CHAPTER_REWARDS.roll ? game.rewards : game.rewards.filter(r => r.ct));
-  const rw = rws && rws.length ? '<div class="stats"><b>' + (CHAPTER_REWARDS.roll ? L('Chapter reward', '章節獎勵') : L('Chapter talent', '章節天賦')) + '</b><br>' + rws.map(r => esc(r.name) + ' — ' + (r.rarity ? '<span style="color:' + RARITY_COLORS[r.rarity] + '">' + T(RARITY_NAMES[r.rarity]) + '</span> · ' + esc(T(itemLabel(r.item))) : CHAPTER_REWARDS.roll ? L('No reward', '沒有獎勵') : '') + (r.ct ? (r.rarity || CHAPTER_REWARDS.roll ? ' · ' : '') + '<b>' + L('choose a hero talent next chapter', '下一章選擇英雄天賦') + '</b>' : '')).join('<br>') + '</div>' : '';
+  const rws = game.rewards && (CHAPTER_REWARDS.roll ? game.rewards : game.rewards.filter(r => r.ct || r.item));
+  const rw = rws && rws.length ? '<div class="stats"><b>' + (CHAPTER_REWARDS.roll ? L('Chapter reward', '章節獎勵') : rws.some(r => r.item) ? L('Boss drops · chapter talent', '首領掉落 · 章節天賦') : L('Chapter talent', '章節天賦')) + '</b><br>' + rws.map(r => esc(r.name) + ' — ' + (r.rarity ? '<span style="color:' + RARITY_COLORS[r.rarity] + '">' + T(RARITY_NAMES[r.rarity]) + '</span> · ' + esc(T(itemLabel(r.item))) : CHAPTER_REWARDS.roll ? L('No reward', '沒有獎勵') : '') + (r.ct ? (r.rarity || CHAPTER_REWARDS.roll ? ' · ' : '') + '<b>' + L('choose a hero talent next chapter', '下一章選擇英雄天賦') + '</b>' : '')).join('<br>') + '</div>' : '';
   const bl = game.over === 'win' ? buildHtml(me) : '';
   const guest = net.mode === 'client', wait = '<div class="wait">' + L('Waiting for the host…', '等待房主…') + '</div><button id="leave" class="ghost">' + L('Leave party', '離開隊伍') + '</button>';
   if (game.over === 'dead') show('<h2>' + L('The dusk takes you', '你被暮色吞沒') + '</h2><div class="sub">' + L('The wood closes over another lantern.', '森林又吞沒了一盞燈火。') + '</div>' + st + rw + (guest ? wait : '<button id="again">' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Try again', '再試一次')) + '</button>'), true);

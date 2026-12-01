@@ -9,19 +9,19 @@ let fails = 0, n = 0;
 const ok = (cond, msg) => { n++; if (!cond) { fails++; console.log('FAIL', msg); } };
 const store = () => { const d = {}; return { getItem: k => k in d ? d[k] : null, setItem: (k, v) => { d[k] = String(v); }, raw: d }; };
 
-// --- odds: total 100% (45/30/15/7/3), no 'no reward' share
+// --- odds: total 100% (45/30/15/7/2/1, orange added after red), no 'no reward' share
 const { sum, none } = M.checkOdds();
 ok(sum === 10000 && none === 0, 'odds total exactly 10000 bp (100%), no "no reward" share');
 const pct = Object.fromEntries(M.REWARD_ODDS.map(([r, bp]) => [r, bp / 100]));
-ok(pct.green === 45 && pct.blue === 30 && pct.purple === 15 && pct.yellow === 7 && pct.red === 3, 'exact table 45/30/15/7/3');
+ok(pct.green === 45 && pct.blue === 30 && pct.purple === 15 && pct.yellow === 7 && pct.red === 2 && pct.orange === 1, 'exact table 45/30/15/7/2/1');
 // --- roll boundaries (one draw 0..9999)
-const B = [[0, 'green'], [4499, 'green'], [4500, 'blue'], [7499, 'blue'], [7500, 'purple'], [8999, 'purple'], [9000, 'yellow'], [9699, 'yellow'], [9700, 'red'], [9999, 'red']];
+const B = [[0, 'green'], [4499, 'green'], [4500, 'blue'], [7499, 'blue'], [7500, 'purple'], [8999, 'purple'], [9000, 'yellow'], [9699, 'yellow'], [9700, 'red'], [9899, 'red'], [9900, 'orange'], [9999, 'orange']];
 for (const [x, want] of B) ok(M.rarityFor(x) === want, 'boundary ' + x + ' -> ' + want);
 // exhaustive count over every draw
 const count = {}; for (let x = 0; x < 10000; x++) { const r = M.rarityFor(x) || 'none'; count[r] = (count[r] || 0) + 1; }
-ok(count.green === 4500 && count.blue === 3000 && count.purple === 1500 && count.yellow === 700 && count.red === 300 && !count.none, 'exhaustive draw counts ' + JSON.stringify(count));
+ok(count.green === 4500 && count.blue === 3000 && count.purple === 1500 && count.yellow === 700 && count.red === 200 && count.orange === 100 && !count.none, 'exhaustive draw counts ' + JSON.stringify(count));
 // rng edge: 0 and just under 1
-ok(M.rollRarity(() => 0) === 'green' && M.rollRarity(() => 0.9999999) === 'red', 'rng edges');
+ok(M.rollRarity(() => 0) === 'green' && M.rollRarity(() => 0.9999999) === 'orange', 'rng edges');
 // --- one roll -> at most one item, from that rarity's pool
 const inv = { weapons: [], talents: {}, upgrades: {}, characters: [] };
 for (let i = 0; i < 2000; i++) {
@@ -120,4 +120,16 @@ ok(M.earnsChapterTalent('u:hp:4', 3, 'every') && !M.earnsChapterTalent('t:keen',
 { const q = M.newProfile(); ok(M.recordMeow(q, 'r1') && !M.recordMeow(q, 'r1') && q.meow === 1, 'Meow Meow: one count per run');
   ok(M.sanitizeProfile(q).meow === 1 && M.sanitizeProfile({ ...q, meow: 'x' }).meow === 0, 'sanitize keeps a valid count');
   const other = { ...M.newProfile(), id: q.id, meow: 3 }; ok(M.mergeProfiles(q, other).meow === 3 && M.mergeProfiles(other, q).meow === 3, 'merging keeps the higher count'); }
+// --- weapons: every hero has one per tier (purple, yellow, red, orange); bosses drop the next tier up to the difficulty's cap
+{ const heroes = ['bramble', 'wick', 'vesper', 'rowan', 'mira', 'lumen'];
+  ok(heroes.every(h => M.WEAPON_TIERS.every(t => M.weaponFor(h, t))) && Object.keys(M.WEAPONS).length === 24, 'six heroes x four weapon tiers (24 weapons)');
+  ok(M.RARITIES.indexOf('orange') === M.RARITIES.length - 1 && M.REWARD_POOLS.orange.every(id => M.itemAvailable(id, inv) || /^u:/.test(id)), 'orange is the top tier and has a pool');
+  ok(M.nextWeapon('rowan', [], 'normal') === 'barkhide' && M.nextWeapon('rowan', ['barkhide'], 'normal') === null, 'Normal: up to purple');
+  ok(M.nextWeapon('mira', ['shardknives'], 'nightmare') === 'prismblade' && M.nextWeapon('mira', ['shardknives', 'prismblade'], 'nightmare') === null, 'Nightmare: up to yellow');
+  ok(M.nextWeapon('lumen', ['emberglass', 'kinlight'], 'hell') === 'starbound' && M.nextWeapon('bramble', ['gloamantler'], 'inferno') === 'worldroot', 'Hell: red; Inferno: orange (from the best owned)');
+  ok(M.nextWeapon('wick', ['dawnbrand'], 'inferno') === null && M.nextWeapon('vesper', ['thornmaul'], 'normal') === 'mothfang', 'nothing above orange; other heroes\' weapons do not count');
+  ok(M.rollWeaponDrop('rowan', [], 'normal', 1, () => 0.29) === 'barkhide' && M.rollWeaponDrop('rowan', [], 'normal', 1, () => 0.31) === null && M.rollWeaponDrop('lumen', ['starbound'], 'inferno', 6, () => 0.999) === 'aurora', 'drop chance by chapter (30% in Chapter 1, sure in Chapter 6)');
+  const q = M.newProfile(); M.grantReward(q, 'r:1:' + q.id, 'purple', 'w:barkhide', { chapter: 1 }); M.grantReward(q, 'r:2:' + q.id, 'orange', 'w:ancientoak', { chapter: 2 }); M.grantReward(q, 'r:3:' + q.id, 'yellow', 'w:thornguard', { chapter: 3 });
+  ok(q.equipped.rowan === 'ancientoak' && q.weapons.length === 3, 'a higher-tier weapon is equipped automatically, a lower one is not');
+  const before = M.sanitizeProfile({ ...q }); ok(before.equipped.rowan === 'ancientoak' && before.weapons.includes('kaleidoscope') === false, 'saved weapons survive sanitize'); }
 console.log((fails ? 'FAILED ' + fails : 'all passed') + ' (' + n + ' checks)'); process.exit(fails ? 1 : 0);

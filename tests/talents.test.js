@@ -22,6 +22,7 @@ const run = (code) => { const w = makeWorld({}); return vm.runInContext(PRE + co
   const r = run(`(() => {
     const out = {};
     out.policy = CHAPTER_TALENT.policy;
+    WEAPON_DROP.chance = WEAPON_DROP.chance.map(() => 0); // boss weapon drops are tested in tests/e2e/weapons.test.js
     out.rules = [earnsChapterTalent('t:keen', 1, 'reward'), earnsChapterTalent('u:hp:4', 1, 'reward'), earnsChapterTalent('t:keen', 5), earnsChapterTalent('u:hp:4', 2, 'every'), earnsChapterTalent('t:keen', 2, 'off')];
     setup('bramble', []); me.lo = loadoutOf(PROFILE, 'bramble');
     const R = Math.random; let seq; const roll = arr => { seq = arr.slice(); Math.random = () => seq.length ? seq.shift() : 0.5; };
