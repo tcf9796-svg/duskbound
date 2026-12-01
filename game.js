@@ -1891,23 +1891,28 @@ function showMenu(msg) {
   $('code').onkeydown = e => { if (e.key === 'Enter') $('joinb').onclick(); };
 }
 // Shared top of the menu-style screens: the logo (back to the home screen) on the left, language + full screen on the right.
-function sceneTop() {
-  return '<div class="scenetop"><button id="homeb" class="logo" title="' + L('Home', '首頁') + '"><span class="moon">☾</span> DUSKBOUND</button>' +
+function sceneTop(noHome) {
+  return '<div class="scenetop">' + (noHome ? '<span class="logo"><span class="moon">☾</span> DUSKBOUND</span>' : '<button id="homeb" class="logo" title="' + L('Home', '首頁') + '"><span class="moon">☾</span> DUSKBOUND</button>') +
     '<span class="hometop"><button id="lang" class="ghost">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>' + fsRowHtml().replace('<button ', '<button id="fsb" ') + '</span></div>';
 }
 function bindScene(redraw, home) {
   bindFs(redraw); $('lang').onclick = () => { setLang(LANG === 'zh' ? 'en' : 'zh'); redraw(); };
-  $('homeb').onclick = home;
+  if (home && $('homeb')) $('homeb').onclick = home;
 }
 function showLobby() {
   const host = net.mode === 'host';
-  let h = '<h2>' + L('Party', '隊伍') + '</h2><div class="sub">' + (host && !net.ready ? L('Opening a room…', '正在開設房間…') : L('Room code', '房間代碼') + ' <span class="code">' + esc(net.code) + '</span>' + (host ? '<br>' + L('Share this code — friends enter it under Join on the title screen' + (NetT.hint || '') + '.', '分享這組代碼 — 朋友在標題畫面的「加入」欄輸入即可' + (NetT.hint ? '（需開啟同一個頁面，且頁面已分享給他們）' : '') + '。') : '')) + '</div><div class="plist">';
-  for (const q of net.lobby) h += '<div><span style="color:' + HEROES[q.hero].color + '">●</span> ' + esc(q.name) + (q.id === net.myId ? L(' (you)', '（你）') : '') + (q.id === 1 ? L(' — host', ' — 房主') : '') + ' <i>' + T(HEROES[q.hero].name) + '</i> · ' + L('up to ', '最高 ') + T(DIFF(unlocksOf(q).slice(-1)[0]).name) + '</div>';
-  h += '</div><div class="row">' + (host ? diffSelect('diffsel', partyDiffOk) + '<span class="wait">' + L('Only difficulties every player has unlocked.', '只能選擇所有人都已解鎖的難度。') + '</span>'
-    : '<span class="wait">' + L('Difficulty: ', '難度：') + T(DIFF(net.diff).name) + '</span>') + '</div>';
-  h += heroCards(net.hero, true) + '<div class="row">' + (host ? '<button id="start">' + (net.lobby.length > 1 ? L('Set out (' + net.lobby.length + ' players)', '出發（' + net.lobby.length + ' 人）') : L('Set out alone', '獨自出發')) + '</button>' : '<span class="wait">' + L('Waiting for the host to set out…', '等待房主出發…') + '</span>') + (NetT.voice ? '<button id="voiceb" class="ghost">🎙 ' + L('Voice', '語音') + '</button>' : '') + '<button id="leave" class="ghost">' + L('Leave', '離開') + '</button></div>';
-  h = h.replace(/<button id="leave"/, fsRowHtml() + '<button id="leave"');
-  show(h, false, "scene"); bindHeroCards(selectHero); bindFs(showLobby); if ($('voiceb')) $('voiceb').onclick = () => showVoice(showLobby);
+  let h = sceneTop(true) + '<h2 class="ttl">' + L('Party', '隊伍') + '</h2><div class="pcard lobbyp"><div class="lroom">';
+  h += host && !net.ready ? '<span class="wait">' + L('Opening a room…', '正在開設房間…') + '</span>'
+    : '<div class="lrl">' + L('Room code', '房間代碼') + '</div><span class="code">' + esc(net.code) + '</span>' + (host ? '<div class="lhint">' + L('Share this code — friends enter it under Join on the title screen' + (NetT.hint || '') + '.', '分享這組代碼 — 朋友在標題畫面的「加入」欄輸入即可' + (NetT.hint ? '（需開啟同一個頁面，且頁面已分享給他們）' : '') + '。') + '</div>' : '');
+  h += '</div><div class="plist">';
+  for (const q of net.lobby) h += '<div class="prow"><canvas width="40" height="40" data-p="' + q.hero + '"></canvas><span class="pn">' + esc(q.name) + (q.id === net.myId ? ' <i>' + L('(you)', '（你）') + '</i>' : '') + '</span>' + (q.id === 1 ? '<span class="chip">' + L('Host', '房主') + '</span>' : '') +
+    '<span class="ph"><span style="color:' + HEROES[q.hero].color + '">' + T(HEROES[q.hero].name) + '</span> · ' + L('up to ', '最高 ') + T(DIFF(unlocksOf(q).slice(-1)[0]).name) + '</span></div>';
+  h += '</div></div>' + heroCards(net.hero, true);
+  h += '<div class="bar">' + (host ? '<label class="fld"><span>' + L('Difficulty', '難度') + '</span>' + diffSelect('diffsel', partyDiffOk, true) + '</label>' : '<span class="fld">' + L('Difficulty: ', '難度：') + T(DIFF(net.diff).name) + '</span>') +
+    (host ? '<button id="start" class="gold">' + (net.lobby.length > 1 ? L('Set out (' + net.lobby.length + ' players)', '出發（' + net.lobby.length + ' 人）') : L('Set out alone', '獨自出發')) + '</button>' : '<span class="wait">' + L('Waiting for the host to set out…', '等待房主出發…') + '</span>') +
+    (NetT.voice ? '<button id="voiceb" class="ghost">🎙 ' + L('Voice', '語音') + '</button>' : '') + '<span class="vsep"></span><button id="leave" class="ghost">' + L('Leave', '離開') + '</button></div>' +
+    (host ? '<div class="hdet">' + L('Only difficulties every player has unlocked.', '只能選擇所有人都已解鎖的難度。') + '</div>' : '');
+  show(h, false, 'scene'); bindHeroCards(selectHero); bindScene(showLobby, null); if ($('voiceb')) $('voiceb').onclick = () => showVoice(showLobby);
   if (host) { $('start').onclick = startHosted; $('diffsel').onchange = e => { if (partyDiffOk(e.target.value)) { setDiff(e.target.value); sendLobby(); } showLobby(); }; }
   $('leave').onclick = () => { leaveNet(); showMenu(); };
 }

@@ -66,6 +66,12 @@
   .vsep{width:1px;align-self:stretch;background:rgba(201,166,90,.45)}
   button.gold{background:linear-gradient(#f9e2a2,#ddb35c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 2px 0 #8f6d2c;color:#1a1626;font-weight:bold}
   .bar button.ghost,.pcard button.ghost,.back{border-color:#c9a65a;color:#f3d48a}
+  /* lobby */
+  .lobbyp{display:flex;gap:18px;align-items:center;width:min(940px,100%);box-sizing:border-box;margin-bottom:12px;text-align:left}
+  .lroom{flex:0 0 auto;text-align:center;max-width:46%} .lrl{color:#c9c4dc;font-size:14px;margin-bottom:4px} .lroom .code{margin:0;display:inline-block}
+  .lhint{color:#a9a3c4;font-size:12.5px;margin-top:6px;line-height:1.4}
+  .lobbyp .plist{flex:1;margin:0;border-left:1px solid rgba(201,166,90,.35);padding-left:16px;min-width:0}
+  .prow{display:flex;align-items:center;gap:10px;padding:3px 0} .prow canvas{width:40px;height:40px;flex:0 0 40px} .pn{color:#fff} .pn i{color:#a9a3c4} .ph{color:#c9c4dc;font-size:14px;margin-left:auto;white-space:nowrap}
   /* profile */
   .ptop{display:flex;align-items:center;width:min(1060px,100%);margin-top:auto} .ptop .ttl{flex:1;margin:4px 0 12px} .ptop .sp,.ptop .back{width:110px;flex:0 0 auto}
   .pgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;width:min(1060px,100%);text-align:left;align-items:start}
@@ -93,6 +99,8 @@
     .card.hc.sel:after{width:18px;height:18px;line-height:18px;font-size:12px;top:5px;right:5px}
     .hdet{font-size:11.5px;margin-top:5px;line-height:1.3} .bar{margin-top:7px;padding:6px 10px;gap:6px;border-radius:12px} .fld{font-size:12px;gap:5px}
     .fld span{display:none} .fld input{width:86px} .bar #code{width:80px} .bar .diffsel{font-size:14px;padding:5px 6px} .bar .vsep{display:none}
+    .lobbyp{padding:6px 12px;gap:12px;margin-bottom:6px} .lrl{font-size:12px;margin-bottom:2px} .lhint{font-size:11px;margin-top:3px} .prow{padding:1px 0} .prow canvas{width:28px;height:28px;flex-basis:28px} .ph{font-size:12px} .lobbyp .plist{padding-left:10px}
+    .hcards.compact+.hdet{display:none} .card.hc.compact canvas{height:48px} .card.hc.compact h3{font-size:15px} .lobbyp+.hcards{margin-top:0}
     .ptop .ttl{margin:0 0 6px} .ptop .sp,.ptop .back{width:84px} .pgrid{gap:10px} .pcol{gap:8px} .pcard{padding:8px 12px;border-radius:12px}
     .ptl{font-size:15px} .tiles{gap:6px;margin-top:6px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))} .tile{padding:5px 6px;font-size:12.5px} .tile .ic{font-size:17px} .tile b{font-size:13px}
     .wrow{padding:3px 0} .wrow canvas{width:30px;height:30px;flex-basis:30px} .pbtns button{min-width:110px}
@@ -234,16 +242,16 @@
 <div id="rotate"><div><span class="rt1">Turn your phone sideways</span><br><span class="rt2" style="color:#a9a3c4;font-size:15px;font-style:italic">Duskbound plays best in landscape.</span><br><button id="rotok" type="button" style="margin-top:16px">Play upright anyway</button></div></div>
 <script>document.getElementById('rotok').onclick = function () { document.body.classList.add('upright'); };</script>
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="data.js?v=46"></script>
-<script src="i18n.js?v=46"></script>
-<script src="meta.js?v=46"></script>
-<script src="cloud.js?v=46"></script>
-<script src="art.js?v=46"></script>
-<script src="audio.js?v=46"></script>
-<script src="voice.js?v=46"></script>
-<script src="bosses.js?v=46"></script>
-<script src="talents.js?v=46"></script>
-<script src="homeart.js?v=46"></script>
-<script src="game.js?v=46"></script>
+<script src="data.js?v=47"></script>
+<script src="i18n.js?v=47"></script>
+<script src="meta.js?v=47"></script>
+<script src="cloud.js?v=47"></script>
+<script src="art.js?v=47"></script>
+<script src="audio.js?v=47"></script>
+<script src="voice.js?v=47"></script>
+<script src="bosses.js?v=47"></script>
+<script src="talents.js?v=47"></script>
+<script src="homeart.js?v=47"></script>
+<script src="game.js?v=47"></script>
 </body>
 </html>
