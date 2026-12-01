@@ -27,6 +27,15 @@ const { launch, checker } = require('./harness');
   ok(await A.evaluate(() => /Wrong email or password/.test($('hmsg').textContent) && !$('solo')), 'wrong password: message, stays on home');
   await A.click('#hguest'); ok(await A.evaluate(() => !!$('solo') && game.state === 'menu'), 'guest play opens the main menu');
   await A.click('#solo'); await A.waitForTimeout(300); ok(await A.evaluate(() => game.state === 'play'), 'and a solo game starts from there');
+  // restyled menu and profile (優化介面)
+  await A.evaluate(() => showMenu()); await A.waitForTimeout(100);
+  ok(await A.evaluate(() => !!document.querySelector('#overlay.scene .ttl') && !!document.querySelector('.bar #nm') && !!document.querySelector('.bar #diffsel') && document.querySelectorAll('.card.hc').length === 6), 'menu: title, hero cards, one bar with name / difficulty / buttons');
+  await A.click('.card.hc[data-hero="rowan"]'); ok(await A.evaluate(() => net.hero !== 'rowan' && /🔒/.test($('hdet').textContent)), 'tapping a locked hero explains how to unlock it');
+  await A.click('.card.hc[data-hero="wick"]'); ok(await A.evaluate(() => net.hero === 'wick' && document.querySelector('.card.hc.sel').dataset.hero === 'wick' && /Lantern Witch|Lantern/.test($('hdet').textContent)), 'tapping a hero selects it and shows its kit');
+  await A.click('#profb'); ok(await A.evaluate(() => !!document.querySelector('.pgrid') && document.querySelectorAll('.pgrid .tile').length === DIFFICULTIES.length + Object.keys(UPGRADES).length && document.querySelectorAll('.wrow').length === 6 && !!$('pexp') && !!$('pimp')), 'profile: difficulty and upgrade tiles, weapon rows, backup / restore');
+  await A.click('#pback'); ok(await A.evaluate(() => !!$('solo')), 'Back returns to the menu');
+  await A.click('#homeb'); ok(await A.evaluate(() => !!$('hguest')), 'the DUSKBOUND logo goes to the home screen');
+  await A.click('#hguest');
   // claude.ai build: no accounts
   const B = await H.player('Bo', { home: true, name: false });
   ok(await B.evaluate(() => !!$('hguest') && /Play/.test($('hguest').textContent) && !$('hem') && !$('htin')), 'claude.ai page: Play only (no online profiles there)');

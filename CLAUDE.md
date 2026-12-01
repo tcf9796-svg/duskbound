@@ -102,6 +102,10 @@ page by republishing `dist/artifact.html` to the URL above.
 - Home screen (首頁, `showHome`, decided 2026-12-01): the first screen — the user's artwork (`homeart.js`) on the left, a
   panel with guest play, Sign in / Create account tabs (Cloud email + password), password eye, Forgot password. Signed
   in: account + Play. claude.ai page: Play only. The main menu has a Home button; tests step past it in the harness.
+- Menu look (decided 2026-12-01): hero select, lobby and profile use the `scene` overlay (home artwork darkened behind),
+  `sceneTop()` (DUSKBOUND logo = Home, language + full screen), gold-framed panels; hero cards show portrait + name only,
+  details for the tapped hero in `#hdet`; profile is two columns of cards (online, difficulties, upgrades, chapter log |
+  weapons, backup / restore).
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

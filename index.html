@@ -37,6 +37,66 @@
     background:radial-gradient(ellipse at 50% 30%,rgba(38,32,64,.93),rgba(7,8,14,.97));text-align:center;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch;
     padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
   #overlay.hidden,#choice.hidden{display:none}
+  /* menu-style screens (hero select, profile): the home artwork behind, darkened; gold-framed panels */
+  #overlay.scene{justify-content:flex-start;background:linear-gradient(rgba(16,12,32,.78),rgba(12,10,24,.9)),var(--art,none) center 78%/cover #151226}
+  #overlay.scene>.ttl{margin-top:auto} #overlay.scene>:last-child{margin-bottom:auto}
+  .scenetop{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .scenetop .hometop{position:static;display:flex;gap:10px}
+  .logo{background:none;color:#f3d48a;font-size:20px;letter-spacing:5px;padding:2px 4px;text-shadow:0 0 14px rgba(243,170,80,.45)} .logo .moon{font-size:24px;letter-spacing:0}
+  .logo:hover{background:none;color:#fff}
+  .ttl{font-size:34px;letter-spacing:8px;margin:4px 0 14px;display:flex;align-items:center;justify-content:center;gap:16px;text-shadow:0 0 18px rgba(243,170,80,.35)}
+  .ttl:before,.ttl:after{content:'';width:70px;height:12px;background:linear-gradient(90deg,transparent,#c9a65a) center/100% 1px no-repeat}
+  .ttl:after{transform:scaleX(-1)}
+  .hcards{flex-wrap:nowrap;gap:14px;max-width:100%}
+  .card.hc{width:150px;flex:0 1 150px;min-width:0;box-sizing:border-box;padding:12px 8px 10px;border-radius:16px;border:1.5px solid #5a4c7a;text-align:center;
+    background:linear-gradient(rgba(44,36,72,.9),rgba(24,20,40,.92))}
+  .card.hc h3{font-size:24px;letter-spacing:3px;margin:2px 0 0}
+  .card.hc canvas{width:100%;height:auto;max-width:150px}
+  .card.hc.sel{border:2.5px solid #f3d48a;box-shadow:0 0 0 3px rgba(243,212,138,.18),0 0 26px rgba(243,190,100,.35)}
+  .card.hc.sel:after{content:'✓';position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:50%;background:#f3d48a;color:#1a1626;font-weight:bold;font-size:15px;line-height:24px}
+  .card.hc .key{left:10px;right:auto} .card .key:empty{display:none}
+  .card.hc .lk{position:absolute;top:8px;right:10px;font-size:15px}
+  .card.hc .rdot{position:absolute;left:50%;bottom:6px;width:22px;height:3px;border-radius:2px;transform:translateX(-50%);opacity:.8}
+  .hdet{color:#c9c4dc;font-size:13.5px;margin:10px 0 0;max-width:min(940px,100%);line-height:1.45;min-height:20px}
+  .bar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:14px;padding:12px 16px;border:1.5px solid rgba(201,166,90,.55);border-radius:16px;
+    background:linear-gradient(rgba(34,27,56,.88),rgba(22,18,38,.9));box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:100%;box-sizing:border-box}
+  .fld{display:flex;align-items:center;gap:8px;color:#d8d2ee;font-size:14px;white-space:nowrap}
+  .fld input{width:120px} .bar #code{width:110px}
+  .grp{display:flex;gap:8px;align-items:center}
+  .vsep{width:1px;align-self:stretch;background:rgba(201,166,90,.45)}
+  button.gold{background:linear-gradient(#f9e2a2,#ddb35c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 2px 0 #8f6d2c;color:#1a1626;font-weight:bold}
+  .bar button.ghost,.pcard button.ghost,.back{border-color:#c9a65a;color:#f3d48a}
+  /* profile */
+  .ptop{display:flex;align-items:center;width:min(1060px,100%);margin-top:auto} .ptop .ttl{flex:1;margin:4px 0 12px} .ptop .sp,.ptop .back{width:110px;flex:0 0 auto}
+  .pgrid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;width:min(1060px,100%);text-align:left;align-items:start}
+  .pcol{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .pcard{border:1.5px solid rgba(201,166,90,.55);border-radius:16px;padding:12px 16px;background:linear-gradient(rgba(34,27,56,.88),rgba(22,18,38,.9));box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap} .ptl{font-size:19px;color:#f3d48a;letter-spacing:2px;flex:1}
+  .phead button{font-size:14px;padding:5px 14px}
+  details.pcard summary{list-style:none;cursor:pointer} details.pcard summary::-webkit-details-marker{display:none}
+  .chev{color:#f3d48a;font-size:20px;transition:transform .2s} details[open] .chev{transform:rotate(180deg)}
+  .chip{font-size:12.5px;border-radius:999px;padding:3px 12px;background:rgba(255,255,255,.08);color:#d8d2ee}
+  .chip.ok{background:rgba(120,200,140,.18);color:#a8f0bc} .chip.bad{background:rgba(255,120,100,.18);color:#ffb3a3} .chip.off{color:#a9a3c4}
+  .pbody{color:#d8d2ee;margin-top:8px;line-height:1.55} .pbody.small{font-size:13.5px;color:#c9c4dc} .pbody .row{justify-content:flex-start;margin-top:8px}
+  .lnk{color:#f3d48a;cursor:pointer;text-decoration:underline}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-top:10px}
+  .tile{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px;border:1px solid #5a4c7a;border-radius:10px;background:rgba(20,16,34,.6);color:#e8e2d0;font-size:15px;text-align:center;line-height:1.3}
+  .tile .ic{font-size:22px} .tile b{color:#f3d48a;font-weight:normal;font-size:16px} .tile.off{opacity:.5}
+  .wlist{margin-top:6px} .wrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(90,76,122,.5)} .wrow:last-child{border-bottom:0}
+  .wrow canvas{width:40px;height:40px;flex:0 0 40px} .wn{width:64px;flex:0 0 auto;color:#e8e2d0} .wrow select{flex:1;min-width:0;font-size:13.5px;padding:5px 8px} .wrow .none{color:#8a84a8}
+  .pbtns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap} .pbtns button{min-width:140px}
+  @media (max-width:640px){ .pgrid{grid-template-columns:1fr} }
+  @media (max-height:540px){
+    .scenetop{margin-bottom:0} .logo{font-size:15px;letter-spacing:3px} .logo .moon{font-size:18px} .scenetop .hometop button{font-size:12px;padding:4px 10px}
+    .ttl{font-size:22px;letter-spacing:5px;margin:0 0 6px} .ttl:before,.ttl:after{width:40px}
+    .hcards{gap:8px} .card.hc{padding:6px 4px 6px;border-radius:12px} .card.hc canvas{height:64px;width:auto} .card.hc h3{font-size:17px;letter-spacing:1px}
+    .card.hc.sel:after{width:18px;height:18px;line-height:18px;font-size:12px;top:5px;right:5px}
+    .hdet{font-size:11.5px;margin-top:5px;line-height:1.3} .bar{margin-top:7px;padding:6px 10px;gap:6px;border-radius:12px} .fld{font-size:12px;gap:5px}
+    .fld span{display:none} .fld input{width:86px} .bar #code{width:80px} .bar .diffsel{font-size:14px;padding:5px 6px} .bar .vsep{display:none}
+    .ptop .ttl{margin:0 0 6px} .ptop .sp,.ptop .back{width:84px} .pgrid{gap:10px} .pcol{gap:8px} .pcard{padding:8px 12px;border-radius:12px}
+    .ptl{font-size:15px} .tiles{gap:6px;margin-top:6px;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))} .tile{padding:5px 6px;font-size:12.5px} .tile .ic{font-size:17px} .tile b{font-size:13px}
+    .wrow{padding:3px 0} .wrow canvas{width:30px;height:30px;flex-basis:30px} .pbtns button{min-width:110px}
+  }
   /* home screen (首頁): artwork on the left, guest play / sign in / create account on the right */
   #overlay.homeov{padding:0;background:#151226}
   .home{position:fixed;inset:0;display:flex;text-align:left}
@@ -174,16 +234,16 @@
 <div id="rotate"><div><span class="rt1">Turn your phone sideways</span><br><span class="rt2" style="color:#a9a3c4;font-size:15px;font-style:italic">Duskbound plays best in landscape.</span><br><button id="rotok" type="button" style="margin-top:16px">Play upright anyway</button></div></div>
 <script>document.getElementById('rotok').onclick = function () { document.body.classList.add('upright'); };</script>
 <script async src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="data.js?v=44"></script>
-<script src="i18n.js?v=44"></script>
-<script src="meta.js?v=44"></script>
-<script src="cloud.js?v=44"></script>
-<script src="art.js?v=44"></script>
-<script src="audio.js?v=44"></script>
-<script src="voice.js?v=44"></script>
-<script src="bosses.js?v=44"></script>
-<script src="talents.js?v=44"></script>
-<script src="homeart.js?v=44"></script>
-<script src="game.js?v=44"></script>
+<script src="data.js?v=46"></script>
+<script src="i18n.js?v=46"></script>
+<script src="meta.js?v=46"></script>
+<script src="cloud.js?v=46"></script>
+<script src="art.js?v=46"></script>
+<script src="audio.js?v=46"></script>
+<script src="voice.js?v=46"></script>
+<script src="bosses.js?v=46"></script>
+<script src="talents.js?v=46"></script>
+<script src="homeart.js?v=46"></script>
+<script src="game.js?v=46"></script>
 </body>
 </html>

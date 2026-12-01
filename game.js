@@ -1796,27 +1796,33 @@ function onFsButton(back) {
     '</ol><div class="sub">' + L('Your name and language need setting again there; co-op works the same.', '在主畫面版本中需要重新設定名字與語言；合作模式照常可用。') + '</div><button id="fsok">' + L('Got it', '知道了') + '</button>');
   $('fsok').onclick = back;
 }
-function show(html, soft) { coopPauseUI = false; overlay.className = soft ? 'soft' : ''; overlay.innerHTML = html; document.body.classList.toggle('menu', !!$('solo')); }
+function show(html, soft, cls) { coopPauseUI = false; overlay.className = (soft ? 'soft' : '') + (cls ? ' ' + cls : ''); overlay.innerHTML = html; document.body.classList.toggle('menu', !!$('solo')); }
 function hide() { overlay.className = 'hidden'; overlay.innerHTML = ''; document.body.classList.remove('menu'); }
 function heroCards(sel, compact) {
-  let h = '<div class="cards">';
+  // Portrait + name; the selected hero gets a gold frame and a ✓, locked ones a 🔒. Details show under the row (heroDetail).
+  let h = '<div class="cards hcards' + (compact ? ' compact' : '') + '">';
   Object.keys(HEROES).forEach((id, i) => {
-    const H2 = HEROES[id], R = H2.rarity && RARITY[H2.rarity], open = unlocked(id);
-    const rar = R ? '<span class="rar" style="color:' + R.color + ';border-color:' + R.color + '">' + T(RARITY_NAMES[H2.rarity]) + '</span>' : '';
-    const body = open ? (compact ? '' : '<p><i>' + T(H2.blurb) + '</i></p>') + '<ul>' + H2.kit.map(k => '<li>' + T(k) + '</li>').join('') + '</ul>'
-      : clearHeroOf(id) ? '<p class="lock">' + L('Locked. Clear all five chapters on ' + DIFF(clearHeroOf(id)).name + ' to unlock.', '未解鎖。在' + T(DIFF(clearHeroOf(id)).name) + '難度通關全部五章即可解鎖。') + '</p>'
-      : '<p class="lock">' + L('Locked. Can be won as a ' + RARITY_NAMES[H2.rarity] + ' chapter reward from Chapter ' + R.chapter + ' on.', '未解鎖。從第 ' + R.chapter + ' 章起，可在章節獎勵中以' + T(RARITY_NAMES[H2.rarity]) + '獎勵獲得。') + '</p>';
-    h += '<div class="card' + (id === sel ? ' sel' : '') + (compact ? ' compact' : '') + (open ? '' : ' locked') + '" data-hero="' + id + '"><span class="key">' + (open ? i + 1 : '🔒') + '</span><canvas width="170" height="' + (compact ? 96 : 120) + '" data-p="' + id + '"></canvas><div class="tag" style="color:' + H2.color + '">' + T(H2.title) + '</div><h3>' + T(H2.name) + rar + '</h3>' + body + '</div>';
+    const H2 = HEROES[id], open = unlocked(id), R = H2.rarity && RARITY[H2.rarity];
+    h += '<div class="card hc' + (id === sel ? ' sel' : '') + (compact ? ' compact' : '') + (open ? '' : ' locked') + '" data-hero="' + id + '" tabindex="0"><span class="key">' + (open ? i + 1 : '') + '</span>' + (open ? '' : '<span class="lk">🔒</span>') +
+      '<canvas width="170" height="' + (compact ? 96 : 120) + '" data-p="' + id + '"></canvas><h3>' + T(H2.name) + '</h3>' + (R ? '<i class="rdot" style="background:' + R.color + '"></i>' : '') + '</div>';
   });
-  return h + '</div>';
+  return h + '</div><div id="hdet" class="hdet">' + heroDetail(sel) + '</div>';
+}
+// One line about a hero under the cards: title and kit, or how to unlock it.
+function heroDetail(id) {
+  const H2 = HEROES[id]; if (!H2) return '';
+  const R = H2.rarity && RARITY[H2.rarity], rar = R ? ' <span class="rar" style="color:' + R.color + ';border-color:' + R.color + '">' + T(RARITY_NAMES[H2.rarity]) + '</span>' : '';
+  if (!unlocked(id)) return '<b style="color:' + H2.color + '">' + T(H2.name) + '</b>' + rar + ' · 🔒 ' + (clearHeroOf(id) ? L('Clear all five chapters on ' + DIFF(clearHeroOf(id)).name + ' to unlock.', '在' + T(DIFF(clearHeroOf(id)).name) + '難度通關全部五章即可解鎖。')
+    : L('Can be won as a ' + RARITY_NAMES[H2.rarity] + ' chapter reward from Chapter ' + R.chapter + ' on.', '從第 ' + R.chapter + ' 章起，可在章節獎勵中以' + T(RARITY_NAMES[H2.rarity]) + '獎勵獲得。'));
+  return '<b style="color:' + H2.color + '">' + T(H2.title) + '</b>' + rar + ' — ' + H2.kit.map(k => T(k)).join(' · ');
 }
 function bindHeroCards(cb) {
-  overlay.querySelectorAll('canvas[data-p]').forEach(cn => { const g = cn.getContext('2d'), s = cn.height < 110 ? 2.1 : 2.6; drawHero(g, cn.dataset.p, 85, cn.height * 0.65, -0.5, 0, { scale: s, ghost: !unlocked(cn.dataset.p) }); });
-  overlay.querySelectorAll('.card').forEach(cd => cd.onclick = () => cb(cd.dataset.hero));
+  overlay.querySelectorAll('canvas[data-p]').forEach(cn => { const g = cn.getContext('2d'), s = cn.height < 60 ? 0.9 : cn.height < 110 ? 2.1 : 2.6; drawHero(g, cn.dataset.p, cn.width / 2, cn.height * 0.65, -0.5, 0, { scale: s, ghost: !unlocked(cn.dataset.p) }); });
+  overlay.querySelectorAll('.card.hc').forEach(cd => cd.onclick = () => { if ($('hdet')) $('hdet').innerHTML = heroDetail(cd.dataset.hero); cb(cd.dataset.hero); });
 }
 function selectHero(id) {
   if (!unlocked(id)) return; net.hero = id;
-  if (game.state === 'menu') { overlay.querySelectorAll('.card').forEach(cd => cd.classList.toggle('sel', cd.dataset.hero === id)); return; }
+  if (game.state === 'menu') { overlay.querySelectorAll('.card').forEach(cd => cd.classList.toggle('sel', cd.dataset.hero === id)); if ($('hdet')) $('hdet').innerHTML = heroDetail(id); return; }
   if (game.state !== 'lobby') return;
   const q = net.lobby.find(q => q.id === net.myId); if (q) q.hero = id;
   if (net.mode === 'host') sendLobby(); else if (net.host) net.host.send({ t: 'hero', hero: id, lo: loadoutOf(PROFILE, id) });
@@ -1838,7 +1844,7 @@ function showHome() {
     '<button id="hgo" class="homego">' + (up ? L('Create account', '建立帳號') : L('Sign in', '登入')) + '</button>' +
     '<div class="homelinks">' + (up ? '<span>' + L('One profile on every device', '所有裝置共用一個檔案') + '</span>' : '<a id="hfor">' + L('Forgot password', '忘記密碼') + '</a>') + '</div><div id="hmsg">' + esc(homeUI.msg) + '</div></div>';
   show('<div class="home' + (LANG === 'zh' ? ' zh' : '') + '"><div class="homeart" style="background-image:url(' + HOME_ART + ')"></div><div class="homeside"><div class="homepanel">' + p + '</div></div></div>' +
-    '<div class="hometop"><button id="lang" class="ghost">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>' + fsRowHtml() + '</div>');
+    '<div class="hometop"><button id="lang" class="ghost">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>' + fsRowHtml().replace('<button ', '<button id="fsb" ') + '</div>');
   overlay.classList.add('homeov'); document.body.classList.add('menu');
   bindFs(() => showHome());
   $('lang').onclick = () => { keepHome(); setLang(LANG === 'zh' ? 'en' : 'zh'); showHome(); };
@@ -1867,21 +1873,31 @@ function showHome() {
 function keepHome() { if ($('hem')) homeUI.email = ($('hem').value || '').trim(); }
 function showMenu(msg) {
   game.state = 'menu'; game.over = null; me = null; players = [];
-  show('<h1>DUSKBOUND</h1>' + heroCards(net.hero) +
-    '<div class="row"><input id="nm" maxlength="14" placeholder="' + L('Your name', '你的名字') + '" value="' + esc(net.name) + '"><button id="solo">' + L('Play solo', '單人遊玩') + '</button><button id="hostb">' + L('Host co-op', '開設合作房') + '</button><span class="sep"></span><input id="code" maxlength="5" placeholder="' + L('CODE', '代碼') + '" autocomplete="off" value="' + esc(lastRoom()) + '"><button id="joinb">' + L('Join', '加入') + '</button></div>' +
-    '<div class="row">' + diffSelect('diffsel', d => PROFILE.unlocked.includes(d)) + '<button id="profb" class="ghost">' + L('Profile', '個人檔案') + '</button><button id="homeb" class="ghost">' + L('Home', '首頁') + '</button></div>' +
-    '<div id="msg">' + esc(T(msg) || '') + '</div>' + '<button id="lang" class="ghost langbtn">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>' + fsButtonHtml());
-  bindFs(() => showMenu(msg));
-  $('lang').onclick = () => { saveName(); setLang(LANG === 'zh' ? 'en' : 'zh'); showMenu(msg); };
+  show(sceneTop() + '<h2 class="ttl">' + L('Choose your hero', '選擇英雄') + '</h2>' + heroCards(net.hero) +
+    '<div class="bar"><label class="fld"><span>' + L('Name', '玩家名稱') + '</span><input id="nm" maxlength="14" placeholder="' + L('Your name', '你的名字') + '" value="' + esc(net.name) + '"></label>' +
+    '<label class="fld"><span>' + L('Difficulty', '難度') + '</span>' + diffSelect('diffsel', d => PROFILE.unlocked.includes(d), true) + '</label>' +
+    '<button id="solo" class="gold">' + L('Play solo', '單人遊玩') + '</button><button id="hostb" class="ghost">' + L('Host co-op', '建立房間') + '</button>' +
+    '<span class="grp"><input id="code" maxlength="5" placeholder="' + L('Room code', '房間代碼') + '" autocomplete="off" value="' + esc(lastRoom()) + '"><button id="joinb" class="gold">' + L('Join', '加入') + '</button></span>' +
+    '<span class="vsep"></span><button id="profb" class="ghost">👤 ' + L('Profile', '個人檔案') + '</button></div>' +
+    '<div id="msg">' + esc(T(msg) || '') + '</div>', false, 'scene');
+  bindScene(() => { saveName(); showMenu(msg); }, () => { saveName(); showHome(); });
   $('swipehint').textContent = L('⇡ Swipe up to hide Safari’s bars', '⇡ 向上滑動即可隱藏 Safari 工具列');
   $('diffsel').onchange = e => setDiff(e.target.value);
   $('profb').onclick = () => { saveName(); showProfile(); };
-  $('homeb').onclick = () => { saveName(); showHome(); };
   bindHeroCards(selectHero);
   $('solo').onclick = () => { saveName(); goFull(); startSolo(); };
   $('hostb').onclick = () => { saveName(); goFull(); hostGame(); };
   $('joinb').onclick = () => { saveName(); goFull(); joinGame($('code').value); };
   $('code').onkeydown = e => { if (e.key === 'Enter') $('joinb').onclick(); };
+}
+// Shared top of the menu-style screens: the logo (back to the home screen) on the left, language + full screen on the right.
+function sceneTop() {
+  return '<div class="scenetop"><button id="homeb" class="logo" title="' + L('Home', '首頁') + '"><span class="moon">☾</span> DUSKBOUND</button>' +
+    '<span class="hometop"><button id="lang" class="ghost">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>' + fsRowHtml().replace('<button ', '<button id="fsb" ') + '</span></div>';
+}
+function bindScene(redraw, home) {
+  bindFs(redraw); $('lang').onclick = () => { setLang(LANG === 'zh' ? 'en' : 'zh'); redraw(); };
+  $('homeb').onclick = home;
 }
 function showLobby() {
   const host = net.mode === 'host';
@@ -1891,14 +1907,14 @@ function showLobby() {
     : '<span class="wait">' + L('Difficulty: ', '難度：') + T(DIFF(net.diff).name) + '</span>') + '</div>';
   h += heroCards(net.hero, true) + '<div class="row">' + (host ? '<button id="start">' + (net.lobby.length > 1 ? L('Set out (' + net.lobby.length + ' players)', '出發（' + net.lobby.length + ' 人）') : L('Set out alone', '獨自出發')) + '</button>' : '<span class="wait">' + L('Waiting for the host to set out…', '等待房主出發…') + '</span>') + (NetT.voice ? '<button id="voiceb" class="ghost">🎙 ' + L('Voice', '語音') + '</button>' : '') + '<button id="leave" class="ghost">' + L('Leave', '離開') + '</button></div>';
   h = h.replace(/<button id="leave"/, fsRowHtml() + '<button id="leave"');
-  show(h); bindHeroCards(selectHero); bindFs(showLobby); if ($('voiceb')) $('voiceb').onclick = () => showVoice(showLobby);
+  show(h, false, "scene"); bindHeroCards(selectHero); bindFs(showLobby); if ($('voiceb')) $('voiceb').onclick = () => showVoice(showLobby);
   if (host) { $('start').onclick = startHosted; $('diffsel').onchange = e => { if (partyDiffOk(e.target.value)) { setDiff(e.target.value); sendLobby(); } showLobby(); }; }
   $('leave').onclick = () => { leaveNet(); showMenu(); };
 }
 const unlocksOf = q => q.id === net.myId ? PROFILE.unlocked : q.unl || (q.lo && q.lo.unlocked) || ['normal'];
-function diffSelect(id, allowed) {
+function diffSelect(id, allowed, bare) {
   return '<select id="' + id + '" class="diffsel">' + DIFFICULTIES.map(d => '<option value="' + d.id + '"' + (d.id === net.diff ? ' selected' : '') + (allowed(d.id) ? '' : ' disabled') + '>' +
-    L('Difficulty: ', '難度：') + T(d.name) + (allowed(d.id) ? '' : ' 🔒') + '</option>').join('') + '</select>';
+    (bare ? '' : L('Difficulty: ', '難度：')) + T(d.name) + (allowed(d.id) ? '' : ' 🔒') + '</option>').join('') + '</select>';
 }
 // Profile screen: unlocks, weapons (equip one per hero), upgrades, starting talents, reward history, backup code.
 // Online profile panel on the Profile screen: email + password (sign in or create an account), then synced
@@ -1915,21 +1931,23 @@ const cloudErr = e => {
 };
 function cloudHtml() {
   if (!Cloud.enabled()) return '';
-  let h = '<div class="stats prof"><b>☁ ' + L('Online profile', '線上檔案') + '</b><br>';
-  if (Cloud.signedIn() && cloudUI.mode === 'newpw') {
-    h += L('Choose a new password for ', '請為以下帳號設定新密碼：') + esc(Cloud.session.email) +
-      '<div class="row"><input id="cpw" type="password" autocomplete="new-password" style="width:200px" placeholder="' + L('New password', '新密碼') + '"><button id="cnew">' + L('Save password', '儲存密碼') + '</button></div>';
-  } else if (Cloud.signedIn()) {
+  const signed = Cloud.signedIn(), chip = !signed ? '<span class="chip off">' + L('Not signed in', '未登入') + '</span>'
+    : Cloud.busy ? '<span class="chip">' + L('Syncing…', '同步中…') + '</span>' : Cloud.error ? '<span class="chip bad">' + L('Not synced', '未同步') + '</span>' : '<span class="chip ok">✓ ' + L('Synced', '已同步') + '</span>';
+  let h = '<section class="pcard"><div class="phead"><span class="ptl">☁ ' + L('Online profile', '線上檔案') + '</span>' + chip + (signed && cloudUI.mode !== 'newpw' ? '<button id="csync" class="ghost">' + L('Sync now', '立即同步') + '</button>' : '') + '</div>';
+  if (signed && cloudUI.mode === 'newpw') {
+    h += '<div class="pbody">' + L('Choose a new password for ', '請為以下帳號設定新密碼：') + esc(Cloud.session.email) +
+      '<div class="row"><input id="cpw" type="password" autocomplete="new-password" style="width:200px" placeholder="' + L('New password', '新密碼') + '"><button id="cnew">' + L('Save password', '儲存密碼') + '</button></div></div>';
+  } else if (signed) {
     const t = Cloud.lastSync ? new Date(Cloud.lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-    h += L('Signed in as ', '已登入：') + esc(Cloud.session.email) + ' · ' + (Cloud.busy ? L('syncing…', '同步中…') : Cloud.error ? '<span style="color:#ff9b8a">' + L('could not sync (', '無法同步（') + esc(cloudErr(Cloud.error)) + L(') — your progress is kept here and sent later', '）— 進度已保留在此，稍後再上傳') + '</span>' : t ? L('synced at ', '同步於 ') + t : L('not synced yet', '尚未同步')) +
-      '<div class="row"><button id="csync" class="ghost">' + L('Sync now', '立即同步') + '</button><button id="cout" class="ghost">' + L('Sign out', '登出') + '</button></div>';
+    h += '<div class="pbody small">' + esc(Cloud.session.email) + (t && !Cloud.error ? ' · ' + L('last synced ', '上次同步 ') + t : '') + (Cloud.error ? '<br><span style="color:#ff9b8a">' + esc(cloudErr(Cloud.error)) + L(' — your progress is kept here and sent later', ' — 進度已保留在此，稍後會再傳送') + '</span>' : '') +
+      ' · <a id="cout" class="lnk">' + L('Sign out', '登出') + '</a></div>';
   } else {
-    h += L('Sign in to keep one profile across browsers, devices and the Home Screen app. New here? Pick an email and password, then Create account.', '登入後，不同瀏覽器、裝置和主畫面 App 都能使用同一個檔案。第一次使用？輸入電子郵件和密碼，再按「建立帳號」。') +
-      '<div class="row"><input id="cem" type="email" autocomplete="email" style="width:210px" placeholder="' + L('Email', '電子郵件') + '" value="' + esc(cloudUI.email) + '">' +
-      '<input id="cpw" type="password" autocomplete="current-password" style="width:150px" placeholder="' + L('Password', '密碼') + '"></div>' +
-      '<div class="row"><button id="cin">' + L('Sign in', '登入') + '</button><button id="cup" class="ghost">' + L('Create account', '建立帳號') + '</button><button id="cfor" class="ghost">' + L('Forgot password', '忘記密碼') + '</button></div>';
+    h += '<div class="pbody small">' + L('Sign in to keep one profile across browsers, devices and the Home Screen app.', '登入後，不同瀏覽器、裝置和主畫面 App 都能使用同一個檔案。') +
+      '<div class="row"><input id="cem" type="email" autocomplete="email" style="width:190px" placeholder="' + L('Email', '電子郵件') + '" value="' + esc(cloudUI.email) + '">' +
+      '<input id="cpw" type="password" autocomplete="current-password" style="width:140px" placeholder="' + L('Password', '密碼') + '"></div>' +
+      '<div class="row"><button id="cin" class="gold">' + L('Sign in', '登入') + '</button><button id="cup" class="ghost">' + L('Create account', '建立帳號') + '</button><button id="cfor" class="ghost">' + L('Forgot password', '忘記密碼') + '</button></div></div>';
   }
-  return h + (cloudUI.msg ? '<div id="msg">' + esc(cloudUI.msg) + '</div>' : '') + '</div>';
+  return h + (cloudUI.msg ? '<div id="msg">' + esc(cloudUI.msg) + '</div>' : '') + '</section>';
 }
 function bindCloud() {
   const msg = m => { cloudUI.msg = m; showProfile(); };
@@ -1958,23 +1976,29 @@ function bindCloud() {
 function showProfile(extra) {
   const P = PROFILE, rar = r => r ? '<span style="color:' + RARITY_COLORS[r] + '">' + T(RARITY_NAMES[r]) + '</span>' : L('No reward', '沒有獎勵');
   const online = Cloud.enabled() && Cloud.signedIn();
-  let h = '<h2>' + L('Profile', '個人檔案') + '</h2><div class="sub">' + (online ? L('Saved online and in this browser · ID ', '已儲存在線上及此瀏覽器 · ID ') : L('Saved in this browser · ID ', '儲存在此瀏覽器 · ID ')) + esc(P.id.slice(0, 10)) + '…</div>' + cloudHtml() + '<div class="stats prof">';
-  h += '<b>' + L('Difficulties', '難度') + '</b><br>' + DIFFICULTIES.map(d => (P.unlocked.includes(d.id) ? '✓ ' : '🔒 ') + T(d.name) + (P.cleared[d.id] ? L(' (cleared ×' + P.cleared[d.id] + ')', '（通關 ×' + P.cleared[d.id] + '）') : '')).join(' · ') + (P.meow ? '<br>🐾 ' + L('Meow Meow defeated ×' + P.meow, '擊敗喵喵 ×' + P.meow) : '');
-  h += '<br><b>' + L('Weapons', '武器') + '</b><br>' + Object.keys(HEROES).map(hero => {
-    const own = P.weapons.filter(w => WEAPONS[w].hero === hero);
-    return T(HEROES[hero].name) + ': ' + (own.length ? '<select data-hero="' + hero + '" class="wsel"><option value="">' + L('(none)', '（無）') + '</option>' + own.map(w => '<option value="' + w + '"' + (P.equipped[hero] === w ? ' selected' : '') + '>' + T(WEAPONS[w].name) + ' — ' + T(WEAPONS[w].desc) + '</option>').join('') + '</select>' : '<i>' + L('none yet', '尚無') + '</i>');
-  }).join('<br>');
-  const ups = Object.entries(P.upgrades).filter(([, v]) => v > 0).map(([k, v]) => T(UPGRADES[k].name) + ' +' + v + UPGRADES[k].unit);
-  h += '<br><b>' + L('Upgrades', '強化') + '</b> ' + (ups.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>');
+  const DICON = { normal: '⚔️', nightmare: '🌙', hell: '🔱', inferno: '🔥' }, UICON = { hp: '❤️', dmg: '🗡️', spd: '👢', crit: '🎯', gold: '🪙' };
+  let L1 = cloudHtml();
+  L1 += '<section class="pcard"><div class="phead"><span class="ptl">📊 ' + L('Difficulties', '難度統計') + '</span></div><div class="tiles">' + DIFFICULTIES.map(d => { const on = P.unlocked.includes(d.id);
+    return '<div class="tile' + (on ? '' : ' off') + '"><span class="ic">' + (on ? DICON[d.id] || '✦' : '🔒') + '</span><span>' + T(d.name) + (on ? ' ×' + (P.cleared[d.id] || 0) : '') + '</span></div>'; }).join('') + '</div>' +
+    (P.meow ? '<div class="pbody small">🐾 ' + L('Meow Meow defeated ×' + P.meow, '擊敗喵喵 ×' + P.meow) + '</div>' : '') + '</section>';
+  L1 += '<section class="pcard"><div class="phead"><span class="ptl">✨ ' + L('Upgrades (permanent)', '強化（永久）') + '</span></div><div class="tiles">' + Object.keys(UPGRADES).map(k => { const v = P.upgrades[k] || 0;
+    return '<div class="tile' + (v ? '' : ' off') + '"><span class="ic">' + (UICON[k] || '✦') + '</span><span>' + T(UPGRADES[k].name) + '<br><b>+' + v + UPGRADES[k].unit + '</b></span></div>'; }).join('') + '</div>';
   const tal = Object.keys(P.talents).filter(k => P.talents[k] > 0 && !(TALENTS.find(t => t.id === k) || {}).filler).map(k => T((TALENTS.find(t => t.id === k) || { name: k }).name));
-  h += '<br><b>' + L('Starting talents', '初始天賦') + '</b> ' + (tal.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>');
-  const rec = P.rewards.slice(-6).reverse();
-  h += '<br><b>' + L('Recent chapter rewards', '最近的章節獎勵') + '</b><br>' + (rec.length ? rec.map(r => T('Chapter ' + r.chapter) + ' · ' + T(DIFF(r.diff).name) + ': ' + rar(r.rarity) + (r.item ? ' — ' + T(itemLabel(r.item)) : '')).join('<br>') : '<i>' + L('none yet', '尚無') + '</i>');
-  h += '</div>' + (extra || '') + '<div class="row"><button id="pback">' + L('Back', '返回') + '</button><button id="pexp" class="ghost">' + L('Backup code', '備份代碼') + '</button><button id="pimp" class="ghost">' + L('Restore', '還原') + '</button></div>' +
-    '<div class="wait">' + (online ? L('Sign in with the same email in any browser or the Home Screen app to use this profile there.', '在任何瀏覽器或主畫面 App 用同一個電子郵件登入，即可使用這個檔案。')
-      : L('Clearing this site’s data, private browsing, another browser or the Home Screen app each start a new profile — ' + (Cloud.enabled() ? 'sign in above, or ' : '') + 'use a backup code to move it.',
-        '清除網站資料、私密瀏覽、換瀏覽器或使用主畫面 App 都會建立新的檔案 — ' + (Cloud.enabled() ? '請在上方登入，或' : '請') + '用備份代碼搬移。')) + '</div>';
-  show(h); bindCloud();
+  L1 += '<div class="pbody small">' + L('Starting talents: ', '初始天賦：') + (tal.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>') + '</div></section>';
+  const rec = P.rewards.slice(-8).reverse();
+  L1 += '<details class="pcard"><summary class="phead"><span class="ptl">📖 ' + L('Chapter log', '章節紀錄') + '</span><span class="chev">⌄</span></summary><div class="pbody small">' + (rec.length ? rec.map(r => T('Chapter ' + r.chapter) + ' · ' + T(DIFF(r.diff).name) + ': ' + rar(r.rarity) + (r.item ? ' — ' + T(itemLabel(r.item)) : '')).join('<br>') : '<i>' + L('none yet', '尚無') + '</i>') + '</div></details>';
+  let R1 = '<section class="pcard"><div class="phead"><span class="ptl">⚔ ' + L('Weapons', '武器裝備') + '</span></div><div class="wlist">' + Object.keys(HEROES).map(hero => {
+    const own = P.weapons.filter(w => WEAPONS[w].hero === hero);
+    return '<div class="wrow"><canvas width="40" height="40" data-p="' + hero + '"></canvas><span class="wn">' + T(HEROES[hero].name) + '</span>' + (own.length ? '<select data-hero="' + hero + '" class="wsel"><option value="">' + L('(none)', '（無）') + '</option>' + own.map(w => '<option value="' + w + '"' + (P.equipped[hero] === w ? ' selected' : '') + '>' + T(WEAPONS[w].name) + ' — ' + T(WEAPONS[w].desc) + '</option>').join('') + '</select>' : '<i class="none">' + L('none yet', '尚無') + '</i>') + '</div>';
+  }).join('') + '</div></section>';
+  R1 += '<section class="pcard"><div class="pbtns"><button id="pexp" class="ghost">📄 ' + L('Backup code', '備份代碼') + '</button><button id="pimp" class="ghost">↻ ' + L('Restore', '還原') + '</button></div>' + (extra || '') +
+    '<div class="pbody small">' + L('ID ', 'ID ') + esc(P.id.slice(0, 10)) + '… · ' + (online ? L('Sign in with the same email in any browser or the Home Screen app to use this profile there.', '在任何瀏覽器或主畫面 App 用同一個電子郵件登入，即可使用這個檔案。')
+      : L('Clearing this site’s data, private browsing, another browser or the Home Screen app each start a new profile — ' + (Cloud.enabled() ? 'sign in, or ' : '') + 'use a backup code to move it.',
+        '清除網站資料、私密瀏覽、換瀏覽器或使用主畫面 App 都會建立新的檔案 — ' + (Cloud.enabled() ? '請登入，或' : '請') + '用備份代碼搬移。')) + '</div></section>';
+  show(sceneTop() + '<div class="ptop"><button id="pback" class="ghost back">← ' + L('Back', '返回') + '</button><h2 class="ttl">' + L('Profile', '個人檔案') + '</h2><span class="sp"></span></div>' +
+    '<div class="pgrid"><div class="pcol">' + L1 + '</div><div class="pcol">' + R1 + '</div></div>', false, 'scene');
+  bindScene(() => showProfile(extra), () => showHome()); bindCloud();
+  overlay.querySelectorAll('.wrow canvas[data-p]').forEach(cn => drawHero(cn.getContext('2d'), cn.dataset.p, 20, 29, -0.5, 0, { scale: 0.85, ghost: !unlocked(cn.dataset.p) }));
   document.querySelectorAll('.wsel').forEach(s => s.onchange = () => { const hero = s.dataset.hero; if (s.value) PROFILE.equipped[hero] = s.value; else delete PROFILE.equipped[hero]; saveMe(); });
   $('pback').onclick = () => showMenu();
   $('pexp').onclick = () => { showProfile('<textarea id="pcode" readonly rows="3" class="pcode">' + exportProfile(PROFILE) + '</textarea>'); const t = $('pcode'); t.focus(); t.select(); };
@@ -2187,6 +2211,7 @@ function tick(ts) {
   syncChoice();
 }
 function frame(ts) { tick(ts); music(); render(); requestAnimationFrame(frame); }
+if (overlay.style && overlay.style.setProperty) overlay.style.setProperty('--art', 'url(' + HOME_ART + ')'); // menu screens show the home artwork behind
 showHome(); requestAnimationFrame(frame);
 // online profile: finish a password-reset link if we arrived from one, then sync
 if (Cloud.enabled()) Cloud.fromLink().then(t => { if (t === 'recovery') { cloudUI.mode = 'newpw'; showProfile(); } cloudSync(); });
