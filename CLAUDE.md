@@ -17,7 +17,7 @@ solo or co-op for up to 4 players. English and Traditional Chinese. Full design 
 `data.js` content · `i18n.js` translations (`T()` translates English strings at draw time, `L(en, zh)` for whole
 sentences; game logic and network messages stay English) · `meta.js` tunables + profiles, rewards, difficulties
 (pure functions, tested in Node) · `cloud.js` online profiles (Supabase; off when `CLOUD_CONFIG` is empty and on
-the claude.ai page; setup in DESIGN.md, schema in `server/supabase.sql`) · `art.js` · `audio.js` · `voice.js` · `bosses.js` · `talents.js` chapter talent effects ·
+the claude.ai page; setup in DESIGN.md, schema in `server/supabase.sql`) · `art.js` · `audio.js` · `voice.js` · `bosses.js` · `talents.js` chapter talent effects · `homeart.js` home-screen artwork (embedded JPEG) ·
 `game.js` simulation, networking, UI ·
 `index.html` loads them in that order with a `?v=N` cache-busting number.
 
@@ -50,6 +50,7 @@ node tests/e2e/fillers.test.js
 node tests/e2e/pause-coop.test.js
 node tests/e2e/touchlayout.test.js
 node tests/e2e/meow.test.js
+node tests/e2e/home.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -98,6 +99,9 @@ page by republishing `dist/artifact.html` to the URL above.
   ring; an idle Use or a locked ultimate doesn't take a touch (it goes to the aim stick). Both sticks are FIXED (decided
   2026-11-29): rings stay at `moveHome()` / `aimHome()`, the knob points toward the thumb; the aim stick only takes
   touches within 2.8 × its radius of its centre.
+- Home screen (首頁, `showHome`, decided 2026-12-01): the first screen — the user's artwork (`homeart.js`) on the left, a
+  panel with guest play, Sign in / Create account tabs (Cloud email + password), password eye, Forgot password. Signed
+  in: account + Play. claude.ai page: Play only. The main menu has a Home button; tests step past it in the harness.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

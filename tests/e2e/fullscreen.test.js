@@ -31,7 +31,7 @@ const { launch, checker } = require('./harness');
   // remembered across a restart
   await A.evaluate(() => setKeepFS(true)); await A.reload(); await A.waitForTimeout(400);
   ok(await A.evaluate(() => keepFS), 'kept setting survives restarting');
-  await A.tap('#nm'); await A.waitForTimeout(500); ok(await fs(), 'after restart, first tap goes full screen');
+  await A.tap('#hguest'); await A.waitForTimeout(500); ok(await fs(), 'after restart, first tap goes full screen');
   // lobby and voice panel
   await A.evaluate(() => { net.mode = 'host'; net.code = 'ABCDE'; net.ready = true; net.lobby = [{ id: 1, name: 'Ann', hero: 'bramble' }]; game.state = 'lobby'; showLobby(); });
   ok(await A.evaluate(() => !!document.querySelector('#overlay .fsrow')), 'lobby: full screen button');

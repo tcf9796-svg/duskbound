@@ -308,3 +308,16 @@ muzzle, pink nose, a small black spot by the mouth, black patches on the front l
   Nine Lives Nova (phase 3: a nine-slice ring with one safe slice that moves each wave).
 - **Defeat** ends the run (`game.over = 'meow'`, the PURR screen). Each player's profile counts it once per run
   (`recordMeow`, claim `meow:<run>`, shown on the profile screen; online profiles keep the higher count).
+
+## Home screen (首頁)
+
+The game opens on a home screen: the user's artwork (a little witch with a lantern on a moonlit forest path, with the
+DUSKBOUND moon logo; `homeart.js`, an embedded 720x810 JPEG so the single-file builds carry it) fills the left, and a
+gold-framed panel on the right offers:
+
+- **Play as guest / 訪客快速遊玩**: straight to the main menu (the profile stays in this browser).
+- **Sign in / Create account** tabs (email + password, with a show-password eye and Forgot password): the same online
+  profiles as the Profile screen (`Cloud`, merge never overwrite); success syncs and opens the main menu.
+- Signed in: the account email, **Play**, and Sign out. On the claude.ai page (no online profiles): **Play** only.
+
+Language and full-screen buttons sit top right. The main menu has a **Home / 首頁** button back to it.

@@ -1823,17 +1823,60 @@ function selectHero(id) {
   showLobby();
 }
 function saveName() { const el = $('nm'); if (el) { net.name = el.value.trim().slice(0, 14); try { localStorage.setItem('duskbound-name', net.name); } catch (e) { } } }
+// ---------- home screen (首頁) ----------
+// First screen: the artwork, and a panel with guest play, sign in and create account (online profiles). Signed in:
+// shows who you are and a Play button. Without online profiles (claude.ai page): just Play.
+const homeUI = { tab: 'in', email: '', msg: '', busy: false };
+function showHome() {
+  game.state = 'menu'; game.over = null; me = null; players = [];
+  const on = Cloud.enabled(), signed = on && Cloud.signedIn(), up = homeUI.tab === 'up';
+  let p = '<button id="hguest" class="homeguest">✦ ' + (on && !signed ? L('Play as guest', '訪客快速遊玩') : L('Play', '開始遊玩')) + ' ✦</button>';
+  if (signed) p += '<div class="homeme">☁ ' + L('Signed in as ', '已登入：') + esc(Cloud.session.email) + '</div><div class="homelinks" style="justify-content:center"><a id="hout">' + L('Sign out', '登出') + '</a></div>';
+  else if (on) p += '<div class="homediv"><span>✦</span></div><div class="hometabs"><button id="htin"' + (up ? '' : ' class="on"') + '>' + L('Sign in', '登入') + '</button><button id="htup"' + (up ? ' class="on"' : '') + '>' + L('Create account', '建立帳號') + '</button></div>' +
+    '<div class="homeform"><label for="hem">' + L('Email', '電子郵件') + '</label><input id="hem" type="email" autocomplete="email" placeholder="' + L('Email', '電子郵件') + '" value="' + esc(homeUI.email) + '">' +
+    '<label for="hpw">' + L('Password', '密碼') + '</label><div class="homepw"><input id="hpw" type="password" autocomplete="' + (up ? 'new-password' : 'current-password') + '" placeholder="' + (up ? L('At least 6 characters', '至少 6 個字元') : L('Password', '密碼')) + '"><button id="heye" type="button" aria-label="show">👁</button></div>' +
+    '<button id="hgo" class="homego">' + (up ? L('Create account', '建立帳號') : L('Sign in', '登入')) + '</button>' +
+    '<div class="homelinks">' + (up ? '<span>' + L('One profile on every device', '所有裝置共用一個檔案') + '</span>' : '<a id="hfor">' + L('Forgot password', '忘記密碼') + '</a>') + '</div><div id="hmsg">' + esc(homeUI.msg) + '</div></div>';
+  show('<div class="home' + (LANG === 'zh' ? ' zh' : '') + '"><div class="homeart" style="background-image:url(' + HOME_ART + ')"></div><div class="homeside"><div class="homepanel">' + p + '</div></div></div>' +
+    '<div class="hometop"><button id="lang" class="ghost">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>' + fsRowHtml() + '</div>');
+  overlay.classList.add('homeov'); document.body.classList.add('menu');
+  bindFs(() => showHome());
+  $('lang').onclick = () => { keepHome(); setLang(LANG === 'zh' ? 'en' : 'zh'); showHome(); };
+  $('hguest').onclick = () => { homeUI.msg = ''; showMenu(); };
+  if ($('hout')) $('hout').onclick = () => { Cloud.signOut(); homeUI.msg = ''; showHome(); };
+  if ($('htin')) $('htin').onclick = () => { keepHome(); homeUI.tab = 'in'; homeUI.msg = ''; showHome(); };
+  if ($('htup')) $('htup').onclick = () => { keepHome(); homeUI.tab = 'up'; homeUI.msg = ''; showHome(); };
+  if ($('heye')) $('heye').onclick = () => { const i = $('hpw'); i.type = i.type === 'password' ? 'text' : 'password'; $('heye').textContent = i.type === 'password' ? '👁' : '🙈'; };
+  if ($('hpw')) $('hpw').onkeydown = e => { if (e.key === 'Enter') $('hgo').onclick(); };
+  if ($('hem')) $('hem').onkeydown = e => { if (e.key === 'Enter') $('hpw').focus(); };
+  const say = m => { homeUI.msg = m; if ($('hmsg')) $('hmsg').textContent = m; };
+  if ($('hgo')) $('hgo').onclick = async () => {
+    if (homeUI.busy) return; keepHome();
+    const em = homeUI.email, pw = $('hpw').value || '';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return say(L('Enter your email address.', '請輸入電子郵件地址。'));
+    if (pw.length < 6) return say(L('Use a password of at least 6 characters.', '密碼至少需要 6 個字元。'));
+    homeUI.busy = true; $('hgo').disabled = true; say(L('One moment…', '請稍候…'));
+    try { await (homeUI.tab === 'up' ? Cloud.signUp(em, pw) : Cloud.signIn(em, pw)); homeUI.msg = ''; homeUI.busy = false; await cloudSync(); if (game.state === 'menu' && $('hguest')) showMenu(); }
+    catch (e) { homeUI.busy = false; if ($('hgo')) $('hgo').disabled = false; say(e.message === 'confirm-email' ? L('Check your email to confirm the account, then sign in.', '請到信箱確認帳號後再登入。') : cloudErr(e)); }
+  };
+  if ($('hfor')) $('hfor').onclick = async () => {
+    keepHome(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(homeUI.email)) return say(L('Enter your email address first.', '請先輸入電子郵件地址。'));
+    try { await Cloud.recover(homeUI.email); say(L('If that email has an account, a reset link is on its way. Open it on this device; it brings you back here to choose a new password.', '若此電子郵件有帳號，重設連結已寄出。請在這台裝置開啟連結，它會帶你回到這裡設定新密碼。')); } catch (e) { say(cloudErr(e)); }
+  };
+}
+function keepHome() { if ($('hem')) homeUI.email = ($('hem').value || '').trim(); }
 function showMenu(msg) {
   game.state = 'menu'; game.over = null; me = null; players = [];
   show('<h1>DUSKBOUND</h1>' + heroCards(net.hero) +
     '<div class="row"><input id="nm" maxlength="14" placeholder="' + L('Your name', '你的名字') + '" value="' + esc(net.name) + '"><button id="solo">' + L('Play solo', '單人遊玩') + '</button><button id="hostb">' + L('Host co-op', '開設合作房') + '</button><span class="sep"></span><input id="code" maxlength="5" placeholder="' + L('CODE', '代碼') + '" autocomplete="off" value="' + esc(lastRoom()) + '"><button id="joinb">' + L('Join', '加入') + '</button></div>' +
-    '<div class="row">' + diffSelect('diffsel', d => PROFILE.unlocked.includes(d)) + '<button id="profb" class="ghost">' + L('Profile', '個人檔案') + '</button></div>' +
+    '<div class="row">' + diffSelect('diffsel', d => PROFILE.unlocked.includes(d)) + '<button id="profb" class="ghost">' + L('Profile', '個人檔案') + '</button><button id="homeb" class="ghost">' + L('Home', '首頁') + '</button></div>' +
     '<div id="msg">' + esc(T(msg) || '') + '</div>' + '<button id="lang" class="ghost langbtn">' + (LANG === 'zh' ? '🌐 English' : '🌐 繁體中文') + '</button>' + fsButtonHtml());
   bindFs(() => showMenu(msg));
   $('lang').onclick = () => { saveName(); setLang(LANG === 'zh' ? 'en' : 'zh'); showMenu(msg); };
   $('swipehint').textContent = L('⇡ Swipe up to hide Safari’s bars', '⇡ 向上滑動即可隱藏 Safari 工具列');
   $('diffsel').onchange = e => setDiff(e.target.value);
   $('profb').onclick = () => { saveName(); showProfile(); };
+  $('homeb').onclick = () => { saveName(); showHome(); };
   bindHeroCards(selectHero);
   $('solo').onclick = () => { saveName(); goFull(); startSolo(); };
   $('hostb').onclick = () => { saveName(); goFull(); hostGame(); };
@@ -2144,10 +2187,10 @@ function tick(ts) {
   syncChoice();
 }
 function frame(ts) { tick(ts); music(); render(); requestAnimationFrame(frame); }
-showMenu(); requestAnimationFrame(frame);
+showHome(); requestAnimationFrame(frame);
 // online profile: finish a password-reset link if we arrived from one, then sync
 if (Cloud.enabled()) Cloud.fromLink().then(t => { if (t === 'recovery') { cloudUI.mode = 'newpw'; showProfile(); } cloudSync(); });
-if (/[?&]a(=|&|$)/.test(location.search) && !STANDALONE && !window.DUSK_NO_NET) showInstall(() => showMenu());
+if (/[?&]a(=|&|$)/.test(location.search) && !STANDALONE && !window.DUSK_NO_NET) showInstall(() => showHome());
 // Auto-update (GitHub Pages / Home Screen app): phones, Android Chrome especially, can keep showing an old cached
 // index.html for a while. On load and whenever the app comes back to the front, re-download index.html (cache:
 // 'reload' also refreshes the browser's copy) and, if it names a newer ?v=, reload — only on the main menu, never
@@ -2157,11 +2200,11 @@ if (/[?&]a(=|&|$)/.test(location.search) && !STANDALONE && !window.DUSK_NO_NET) 
   const mine = +(tag.getAttribute('src').match(/v=(\d+)/) || [0, 0])[1];
   let busy = false;
   const check = async () => {
-    if (busy || document.hidden || game.state !== 'menu' || !$('solo') || net.mode !== 'solo') return; busy = true;
+    if (busy || document.hidden || game.state !== 'menu' || !($('solo') || $('hguest')) || net.mode !== 'solo') return; busy = true;
     try {
       const r = await fetch(location.pathname, { cache: 'reload' }); const v = +((await r.text()).match(/game\.js\?v=(\d+)/) || [0, 0])[1];
       let tried = ''; try { tried = sessionStorage.getItem('duskbound-upd') || ''; } catch (e) { }
-      if (v > mine && tried !== String(v) && game.state === 'menu' && $('solo') && !(document.activeElement && document.activeElement.tagName === 'INPUT')) {
+      if (v > mine && tried !== String(v) && game.state === 'menu' && ($('solo') || $('hguest')) && !(document.activeElement && document.activeElement.tagName === 'INPUT')) {
         try { sessionStorage.setItem('duskbound-upd', String(v)); } catch (e) { } // one try per version, so a stale CDN can't loop
         saveName(); location.reload();
       }

@@ -17,7 +17,7 @@ const ok = (c, m) => { n++; console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fa
   await page.goto('http://dusk.test/duskbound/'); await page.waitForTimeout(2500);
   ok(loads === 1, 'same version on the server: no reload');
   // a run is going when the new version lands: no reload mid-run
-  await page.click('#solo'); await page.waitForTimeout(300); served = cur + 1;
+  await page.click('#hguest'); await page.click('#solo'); await page.waitForTimeout(300); served = cur + 1;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1500);
   ok(loads === 1 && await page.evaluate(() => game.state === 'play'), 'newer version while playing: the run is left alone');
   // back on the main menu: comes back to the front -> reloads to the new version

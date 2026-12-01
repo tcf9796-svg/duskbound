@@ -10,6 +10,7 @@ async function launch(opts = {}) {
     if (!o.ctx) { await ctx.exposeBinding('__busSend', ({ page }, ch, s) => relay(page, ch, s)); if (o.init) await ctx.addInitScript(o.init); if (!o.real) await ctx.addInitScript({ path: path.join(__dirname, o.fake || 'fake-room.js') }); }
     const page = await ctx.newPage(); page.errors = []; page.on('pageerror', e => page.errors.push(name + ': ' + e.message));
     pages.push(page); await page.goto('file://' + path.join(ROOT, 'dist', o.build || 'artifact.html')); await page.waitForTimeout(250);
+    if (!o.home) await page.evaluate(() => { const b = document.getElementById('hguest'); if (b) b.click(); }); // past the home screen
     if (o.name !== false) await page.fill('#nm', name);
     page.ctx = ctx; return page;
   }
