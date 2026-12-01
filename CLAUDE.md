@@ -51,6 +51,7 @@ node tests/e2e/pause-coop.test.js
 node tests/e2e/touchlayout.test.js
 node tests/e2e/meow.test.js
 node tests/e2e/home.test.js
+node tests/e2e/voicehud.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -106,6 +107,9 @@ page by republishing `dist/artifact.html` to the URL above.
   `sceneTop()` (DUSKBOUND logo = Home, language + full screen), gold-framed panels; hero cards show portrait + name only,
   details for the tapped hero in `#hdet`; profile is two columns of cards (online, difficulties, upgrades, chapter log |
   weapons, backup / restore).
+- In-game voice (co-op on the website, decided 2026-12-01): a row under the health panel on touch (🎙 mic on/off, 🔊 hear
+  teammates on/off = `Voice.deaf`, remembered; TALK appears there once the mic is on in push-to-talk); desktop HUD boxes
+  after Stats plus N (mic) / H (hear) keys, V to talk. Also a Hear teammates switch in Voice & sound.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

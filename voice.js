@@ -9,7 +9,10 @@ const Voice = {
   micStream: null, micTrack: null, silent: null, micId: '', mode: 'ptt', talking: false, error: '',
   prefs: (() => { try { return JSON.parse(localStorage.getItem('duskbound-voice') || '{}') || {}; } catch (e) { return {}; } })(),
   supported: () => typeof RTCPeerConnection !== 'undefined' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
-  savePrefs() { try { localStorage.setItem('duskbound-voice', JSON.stringify({ mode: this.mode, micId: this.micId, vols: this.prefs.vols || {} })); } catch (e) { } },
+  savePrefs() { try { localStorage.setItem('duskbound-voice', JSON.stringify({ mode: this.mode, micId: this.micId, vols: this.prefs.vols || {}, deaf: this.deaf })); } catch (e) { } },
+  // Hear teammates: off silences every incoming voice at once (each player's own mute and volume are kept).
+  deaf: (() => { try { return !!(JSON.parse(localStorage.getItem('duskbound-voice') || '{}') || {}).deaf; } catch (e) { return false; } })(),
+  setDeaf(d) { this.deaf = !!d; for (const pid of this.calls.keys()) this.applyVol(pid); this.savePrefs(); },
   ctx() { if (typeof initAudio === 'function') initAudio(); return typeof AU !== 'undefined' ? AU.ctx : null; },
   outStream() {
     if (this.micStream) return this.micStream;
@@ -51,8 +54,8 @@ const Voice = {
     this.applyVol(pid);
   },
   applyVol(pid) {
-    const v = this.calls.get(pid); if (!v) return; const g = v.muted ? 0 : v.vol;
-    if (v.gain) { const c = v.gain.context; v.gain.gain.cancelScheduledValues(c.currentTime); v.gain.gain.setTargetAtTime(g, c.currentTime, 0.015); } else if (v.el) { v.el.muted = v.muted; v.el.volume = Math.min(1, g); }
+    const v = this.calls.get(pid); if (!v) return; const g = v.muted || this.deaf ? 0 : v.vol;
+    if (v.gain) { const c = v.gain.context; v.gain.gain.cancelScheduledValues(c.currentTime); v.gain.gain.setTargetAtTime(g, c.currentTime, 0.015); } else if (v.el) { v.el.muted = v.muted || this.deaf; v.el.volume = Math.min(1, g); }
   },
   setMuted(pid, m) { const v = this.calls.get(pid); if (v) { v.muted = !!m; this.applyVol(pid); } },
   setVolume(pid, vol) { const v = this.calls.get(pid); if (!v) return; v.vol = Math.max(0, Math.min(2, vol)); this.applyVol(pid); (this.prefs.vols = this.prefs.vols || {})[pid] = v.vol; this.savePrefs(); },

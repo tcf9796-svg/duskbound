@@ -72,6 +72,9 @@ let lastTouchT = -1e9;
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(ev, () => { lastTouchT = performance.now(); }, { capture: true, passive: true });
 const fakeMouse = e => performance.now() - lastTouchT < 1000 || !!(e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents);
 cv.addEventListener('mousedown', e => { if (fakeMouse(e)) return; initAudio();
+  const inBox = q => q && e.clientX >= q.x && e.clientX <= q.x + q.w && e.clientY >= q.y && e.clientY <= q.y + q.h;
+  if (!touch.on && e.button === 0 && inBox(hudMic)) { toggleMic(); return; }
+  if (!touch.on && e.button === 0 && inBox(hudHear)) { toggleHear(); return; }
   if (!touch.on && e.button === 0 && hudStats && e.clientX >= hudStats.x && e.clientX <= hudStats.x + hudStats.w && e.clientY >= hudStats.y && e.clientY <= hudStats.y + hudStats.h) { toggleStats(); return; }
   if (!touch.on && e.button === 0 && hudAuto && e.clientX >= hudAuto.x && e.clientX <= hudAuto.x + hudAuto.w && e.clientY >= hudAuto.y && e.clientY <= hudAuto.y + hudAuto.h) { toggleAuto(); return; } if (touch.on) { touch.on = false; touch.move = touch.aim = null; resize(); } if (e.button === 0) mouse.l = true; if (e.button === 2) { mouse.r = true; pressed.rmb = true; } });
 addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
@@ -91,7 +94,21 @@ let hudAuto = null; // where the desktop AUTO box was drawn (screen pixels), for
 // The host computes them (it owns every hero's stats) and sends each guest their own in the snapshot (st).
 let coopPauseUI = false; // the pause screen (or Voice & sound opened from it) is what the overlay shows
 let showStats = (() => { try { return localStorage.getItem('duskbound-stats') === '1'; } catch (e) { return false; } })();
-let hudStats = null; // where the desktop STATS box was drawn (screen pixels), for clicks
+let hudStats = null, hudMic = null, hudHear = null; // desktop HUD boxes (screen pixels), for clicks // where the desktop STATS box was drawn (screen pixels), for clicks
+// In-game voice controls (co-op on the website, where voice chat works): microphone on/off and hearing teammates on/off.
+const vrowY = () => ((W - SA.l - SA.r) / hudScale() < 760 ? 132 : 88); // the health panel's y on touch screens (drawHUD `by`)
+const voiceInGame = () => net.mode !== 'solo' && !!NetT.voice && Voice.supported();
+const voiceNote = s => { if (me) texts.push({ x: me.x, y: me.y - 46, s, color: '#f3d48a', size: 14, life: 1.6 }); };
+let micBusy = false;
+async function toggleMic() {
+  if (micBusy || !voiceInGame()) return; micBusy = true; initAudio();
+  try {
+    if (Voice.micStream) { await Voice.disableMic(); voiceNote('Microphone off'); }
+    else if (await Voice.enableMic(Voice.micId)) voiceNote(Voice.mode === 'ptt' ? 'Microphone on — hold TALK' : 'Microphone on');
+    else voiceNote('Microphone unavailable');
+  } finally { micBusy = false; }
+}
+function toggleHear() { if (!voiceInGame()) return; Voice.setDeaf(!Voice.deaf); voiceNote(Voice.deaf ? 'Teammates muted' : 'Hearing teammates'); }
 function toggleStats() { showStats = !showStats; try { localStorage.setItem('duskbound-stats', showStats ? '1' : '0'); } catch (e) { } playSfx('pick'); }
 // [maxHp, damage x, attack speed x, move speed x, crit chance, crit damage x, life leech, damage reduction, cooldown x,
 //  pickup radius, xp x, dash charges, regen/s by day, night damage, spite, chain, venom, execute, embers]
@@ -134,8 +151,10 @@ function touchButtons() {
   return [{ id: 'skill', key: 'e', ...arc(180, 30) }, { id: 'dash', key: ' ', ...arc(213, 30) },
   { id: 'ult', key: 'q', ...arc(246, 30) }, { id: 'f', key: 'f', ...arc(279, 26) },
   { id: 'auto', key: '', x: R - 292 * u, y: B - 160 * u, r: 24 * u }, { id: 'stats', key: '', x: R - 156 * hs, y: SA.t + 130 * hs, r: 18 * hs },
+  // voice row under the health panel (co-op on the website): 🎙 microphone, 🔊 hear teammates, then TALK while the mic is on
+  ...(voiceInGame() ? [{ id: 'mic', key: '', x: SA.l + 40 * hs, y: SA.t + (vrowY() + 84) * hs, r: 18 * hs }, { id: 'hear', key: '', x: SA.l + 86 * hs, y: SA.t + (vrowY() + 84) * hs, r: 18 * hs }] : []),
   // left of the minimap: pause (solo and co-op)
-  { id: 'menu', key: '', x: R - 156 * hs, y: SA.t + 38 * hs, r: 18 * hs }].concat(fsAvailable() && !isFS() && (canFS() || barsShowing()) ? [{ id: 'fs', key: '', x: R - 156 * hs, y: SA.t + 84 * hs, r: 18 * hs }] : []).concat(Voice.micTrack && Voice.mode === 'ptt' && net.mode !== 'solo' ? [{ id: 'talk', key: '', x: SA.l + 44 * u, y: B - 205 * u, r: 28 * u }] : []);
+  { id: 'menu', key: '', x: R - 156 * hs, y: SA.t + 38 * hs, r: 18 * hs }].concat(fsAvailable() && !isFS() && (canFS() || barsShowing()) ? [{ id: 'fs', key: '', x: R - 156 * hs, y: SA.t + 84 * hs, r: 18 * hs }] : []).concat(Voice.micTrack && Voice.mode === 'ptt' && net.mode !== 'solo' ? [{ id: 'talk', key: '', x: SA.l + 142 * hs, y: SA.t + (vrowY() + 84) * hs, r: 26 * hs }] : []);
 }
 // In-game ⛶ (on finger lift, which browsers accept for full screen): enter directly, or on iPhone show the help
 // (a solo game pauses meanwhile; co-op keeps running).
@@ -162,7 +181,7 @@ cv.addEventListener('touchstart', e => {
   e.preventDefault(); initAudio(); if (!touch.on) { touch.on = true; resize(); }
   for (const t of e.changedTouches) {
     const x = t.clientX, y = t.clientY, b = hitButton(x, y);
-    if (b) { if (b.id === 'menu') touchMenu(); else if (b.id === 'talk') { touch.talk = t.identifier; Voice.setTalking(true); } else if (b.id === 'fs') touch.fs = t.identifier; else if (b.id === 'auto') toggleAuto(); else if (b.id === 'stats') toggleStats(); else pressed[b.key] = true; }
+    if (b) { if (b.id === 'menu') touchMenu(); else if (b.id === 'talk') { touch.talk = t.identifier; Voice.setTalking(true); } else if (b.id === 'fs') touch.fs = t.identifier; else if (b.id === 'auto') toggleAuto(); else if (b.id === 'mic') toggleMic(); else if (b.id === 'hear') toggleHear(); else if (b.id === 'stats') toggleStats(); else pressed[b.key] = true; }
     else if (x < W * 0.45) { if (!touch.move) { const h = moveHome(); touch.move = { id: t.identifier, x0: h.x, y0: h.y, x, y }; } }
     else if (!touch.aim) { const h = aimHome(); if (Math.hypot(x - h.x, y - h.y) < STICK_R * touchU() * 2.8) touch.aim = { id: t.identifier, x0: h.x, y0: h.y, x, y }; }
   }
@@ -1652,7 +1671,16 @@ function drawHUD() {
     c.font = '20px Georgia'; c.fillStyle = '#fff'; c.fillText('📊', x2 + s / 2, ay + s / 2 + 2); c.font = '11px Georgia'; c.fillStyle = showStats ? '#f3d48a' : '#8a84a8'; c.fillText('C', x2 + s / 2, ay + s / 2 + 18);
     c.fillStyle = '#b9b3d4'; c.fillText(T('Stats'), x2 + s / 2, ay + s + 14);
     hudStats = { x: SA.l + x2 * hs, y: SA.t + ay * hs, w: s * hs, h: s * hs };
-  } else hudStats = null;
+    hudMic = hudHear = null;
+    if (voiceInGame()) {
+      const box = (xx, on, icon, key, label) => { c.fillStyle = on ? 'rgba(60,48,20,.85)' : 'rgba(8,8,16,.8)'; rr(c, xx, ay, s, s, 8); c.fill(); c.strokeStyle = on ? '#f3d48a' : '#4a4370'; c.lineWidth = 2; rr(c, xx, ay, s, s, 8); c.stroke();
+        c.font = '20px Georgia'; c.fillStyle = '#fff'; c.globalAlpha = on ? 1 : 0.5; c.fillText(icon, xx + s / 2, ay + s / 2 + 2); c.globalAlpha = 1; c.font = '11px Georgia'; c.fillStyle = on ? '#f3d48a' : '#8a84a8'; c.fillText(key, xx + s / 2, ay + s / 2 + 18);
+        c.fillStyle = '#b9b3d4'; c.fillText(T(label), xx + s / 2, ay + s + 14); return { x: SA.l + xx * hs, y: SA.t + ay * hs, w: s * hs, h: s * hs }; };
+      const x3 = x2 + s + gap, x4 = x3 + s + gap;
+      hudMic = box(x3, !!Voice.micStream, '🎙', Voice.micStream && Voice.mode === 'ptt' ? 'V' : 'N', Voice.micStream ? 'Mic on' : 'Mic off');
+      hudHear = box(x4, !Voice.deaf, Voice.deaf ? '🔇' : '🔊', 'H', Voice.deaf ? 'Muted' : 'Hearing');
+    }
+  } else hudStats = hudMic = hudHear = null;
   if (showStats) drawStatsPanel(c, W, TU);
   const cw = Math.min(460, W - 380), cx = W / 2 - cw / 2, cy = 22;
   c.fillStyle = 'rgba(8,8,16,.75)'; rr(c, cx - 12, cy - 12, cw + 24, 58, 8); c.fill();
@@ -1719,7 +1747,7 @@ function drawTouchUI() {
   const np = !p.down && nearPoi(p), use = !!(np && np.kind !== 'altar' && poiPrompt(np));
   const b1 = slotBlock(p, 1), alt = HEROES[p.hero].alt, b2 = alt ? slotBlock(p, 2) : null;
   const info = { skill: [b1 || 'SKILL', p.tSkill, p.cds[1], !b1], dash: [b2 || (alt ? 'SKILL 2' : 'DASH') + (p.dashMax > 1 ? ' ' + p.dashes : ''), p.dashes > 0 ? 0 : p.dashRe, p.cds[2], !b2], ult: [p.level >= 3 ? 'ULT' : 'Lv 3', p.tUlt, p.cds[3], p.level >= 3], f: ['USE', 0, 0, use],
-    menu: [game.paused ? '▶' : 'II', 0, 0, true], fs: ['⛶', 0, 0, true], auto: [autoAtk ? 'AUTO ✓' : 'AUTO', 0, 0, autoAtk], stats: ['📊', 0, 0, true], talk: [Voice.transmitting() ? '● ' + T('TALK') : T('TALK'), 0, 0, true] };
+    menu: [game.paused ? '▶' : 'II', 0, 0, true], fs: ['⛶', 0, 0, true], auto: [autoAtk ? 'AUTO ✓' : 'AUTO', 0, 0, autoAtk], stats: ['📊', 0, 0, true], mic: [Voice.micStream ? '🎙' : '🎙✕', 0, 0, !!Voice.micStream], hear: [Voice.deaf ? '🔇' : '🔊', 0, 0, !Voice.deaf], talk: [Voice.transmitting() ? '● ' + T('TALK') : T('TALK'), 0, 0, true] };
   c.textAlign = 'center'; c.textBaseline = 'middle';
   const warnUp = hazards.some(h => h.tel > 0);
   for (const b of touchButtons()) {
@@ -1735,11 +1763,11 @@ function drawTouchUI() {
 
 // ---------- screens ----------
 const controlsHtml = () => touch.on
-  ? L('<div class="controls"><b>Left thumb</b> move · <b>Right thumb</b> drag to aim and attack, or hold to auto-target · <b>Buttons</b> skill, dash (Rowan, Lumen: second skill), ultimate (Lv 3), use, <b>AUTO</b> automatic attacks, <b>📊</b> stats, <b>II</b> pause',
-      '<div class="controls"><b>左手拇指</b> 移動 · <b>右手拇指</b> 拖曳瞄準並攻擊，或按住自動鎖定 · <b>按鈕</b> 技能、衝刺（羅文、流明：第二技能）、絕招（3 級）、使用、<b>自動</b> 自動攻擊、<b>📊</b> 屬性、<b>II</b> 暫停') +
+  ? L('<div class="controls"><b>Left thumb</b> move · <b>Right thumb</b> drag to aim and attack, or hold to auto-target · <b>Buttons</b> skill, dash (Rowan, Lumen: second skill), ultimate (Lv 3), use, <b>AUTO</b> automatic attacks, <b>📊</b> stats, <b>🎙</b> microphone, <b>🔊</b> hear teammates (co-op), <b>II</b> pause',
+      '<div class="controls"><b>左手拇指</b> 移動 · <b>右手拇指</b> 拖曳瞄準並攻擊，或按住自動鎖定 · <b>按鈕</b> 技能、衝刺（羅文、流明：第二技能）、絕招（3 級）、使用、<b>自動</b> 自動攻擊、<b>📊</b> 屬性、<b>🎙</b> 麥克風、<b>🔊</b> 收聽隊友（合作）、<b>II</b> 暫停') +
     '</div>'
-  : L('<div class="controls"><b>WASD</b> move · <b>Mouse</b> aim · <b>LMB</b> attack · <b>RMB</b>/<b>E</b> skill · <b>Space</b> dash (Rowan, Lumen: second skill) · <b>Q</b> ultimate (Lv 3) · <b>F</b> interact · <b>R</b> auto attack · <b>C</b> stats · <b>1</b>-<b>3</b> pick boon · <b>M</b> mute</div>',
-      '<div class="controls"><b>WASD</b> 移動 · <b>滑鼠</b> 瞄準 · <b>左鍵</b> 攻擊 · <b>右鍵</b>/<b>E</b> 技能 · <b>空白鍵</b> 衝刺（羅文、流明：第二技能） · <b>Q</b> 絕招（3 級） · <b>F</b> 互動 · <b>R</b> 自動攻擊 · <b>C</b> 屬性 · <b>1</b>-<b>3</b> 選擇祝福 · <b>M</b> 靜音</div>');
+  : L('<div class="controls"><b>WASD</b> move · <b>Mouse</b> aim · <b>LMB</b> attack · <b>RMB</b>/<b>E</b> skill · <b>Space</b> dash (Rowan, Lumen: second skill) · <b>Q</b> ultimate (Lv 3) · <b>F</b> interact · <b>R</b> auto attack · <b>C</b> stats · <b>N</b> microphone · <b>H</b> hear teammates (co-op) · <b>1</b>-<b>3</b> pick boon · <b>M</b> mute</div>',
+      '<div class="controls"><b>WASD</b> 移動 · <b>滑鼠</b> 瞄準 · <b>左鍵</b> 攻擊 · <b>右鍵</b>/<b>E</b> 技能 · <b>空白鍵</b> 衝刺（羅文、流明：第二技能） · <b>Q</b> 絕招（3 級） · <b>F</b> 互動 · <b>R</b> 自動攻擊 · <b>C</b> 屬性 · <b>N</b> 麥克風 · <b>H</b> 收聽隊友（合作）· <b>1</b>-<b>3</b> 選擇祝福 · <b>M</b> 靜音</div>');
 // Full screen: Android and iPad browsers can do it for a page; iPhone Safari only does it for video, so there the way
 // is to add the game to the Home Screen (manifest.webmanifest makes it open full screen, without browser bars).
 const DE = document.documentElement, IPHONE = /iPhone|iPod/.test(navigator.userAgent);
@@ -2143,9 +2171,10 @@ async function showVoice(back, soft) {
     h += '<div class="stats prof">' + (others.length ? others.map(r => { const v = Voice.calls.get(r.id); return '<div class="vrow">' + esc(nameOf(r.id)) + ' <i>' + (v && v.stream ? L('connected', '已連線') : L('connecting…', '連線中…')) + '</i> ' +
       '<button class="ghost vmute" data-pid="' + r.id + '">' + (v && v.muted ? L('Unmute', '取消靜音') : L('Mute', '靜音')) + '</button> <input type="range" class="vvol" data-pid="' + r.id + '" min="0" max="2" step="0.05" value="' + (v ? v.vol : 1) + '"></div>'; }).join('') : '<i>' + L('No one else here yet.', '目前沒有其他人。') + '</i>') + '</div>';
   }
+  if (NetT.voice && Voice.supported()) h += '<div class="row"><button id="vhear" class="ghost">' + (Voice.deaf ? '🔇 ' + L('Hear teammates: off', '收聽隊友：關') : '🔊 ' + L('Hear teammates: on', '收聽隊友：開')) + '</button></div>';
   h += '<div class="row"><button id="vsfx" class="ghost">' + L('Game sound: ', '遊戲音效：') + (AU.muted ? L('off', '關') : L('on', '開')) + '</button>' + langBtnHtml() + fsRowHtml() + '<button id="vback">' + L('Close', '關閉') + '</button></div>';
   show(h, soft); bindFs(() => showVoice(back, soft)); bindLang(() => showVoice(back, soft));
-  $('vback').onclick = () => back(); $('vsfx').onclick = () => { initAudio(); onKey('m'); showVoice(back, soft); };
+  $('vback').onclick = () => back(); if ($('vhear')) $('vhear').onclick = () => { Voice.setDeaf(!Voice.deaf); showVoice(back, soft); }; $('vsfx').onclick = () => { initAudio(); onKey('m'); showVoice(back, soft); };
   if ($('vmic')) $('vmic').onclick = async () => { if (Voice.micStream) await Voice.disableMic(); else await Voice.enableMic(Voice.micId); showVoice(back, soft); };
   if ($('vmode')) $('vmode').onchange = e => { Voice.setMode(e.target.value); showVoice(back, soft); };
   if ($('vdev')) $('vdev').onchange = async e => { await Voice.enableMic(e.target.value); showVoice(back, soft); };
@@ -2183,6 +2212,8 @@ const muteLabel = () => AU.muted ? L('Unmute', '取消靜音') : L('Mute', '靜�
 function onKey(k) {
   if (k === 'r' && game.state === 'play' && me && !game.over) toggleAuto();
   if (k === 'c' && game.state === 'play' && me && !game.over) toggleStats();
+  if (k === 'n' && game.state === 'play' && me && !game.over) toggleMic();
+  if (k === 'h' && game.state === 'play' && me && !game.over) toggleHear();
   if (k === 'm' && AU.ctx) { AU.muted = !AU.muted; AU.master.gain.value = AU.muted ? 0 : 0.55; }
   const n = '123456789'.indexOf(k);
   if (n >= 0 && (game.state === 'menu' || game.state === 'lobby')) selectHero(Object.keys(HEROES)[n]);
