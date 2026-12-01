@@ -104,9 +104,9 @@
   /* home screen (首頁): artwork on the left, guest play / sign in / create account on the right */
   #overlay.homeov{padding:0;background:#151226}
   .home{position:fixed;inset:0;display:flex;text-align:left}
-  .homeart{flex:1 1 auto;background-size:cover;background-position:left top;position:relative;min-width:0}
-  .homeart:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,18,38,0) 62%,#151226)}
-  .homeside{flex:0 0 min(48vw,440px);display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+  .homeart{flex:0 1 auto;height:100%;aspect-ratio:720/810;max-width:calc(100% - 330px);background-size:contain;background-repeat:no-repeat;background-position:left center;position:relative;min-width:0}
+  .homeart:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(21,18,38,0) 72%,#151226)}
+  .homeside{flex:1 1 auto;min-width:330px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
     padding:max(50px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) 8px}
   .hometop{position:fixed;z-index:6;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:flex;gap:10px}
   .hometop button{font-size:14px;padding:6px 14px;background:rgba(20,19,31,.85);border-radius:10px}
@@ -142,7 +142,7 @@
   }
   @media (max-height:380px){ .homeform label{display:none} .homeform input{margin-top:6px} }
   @media (max-height:340px){ .homeside{padding-top:max(38px,env(safe-area-inset-top));padding-bottom:6px} .homepanel{padding:9px 12px 8px} .homeguest{font-size:15px;padding:6px} .homediv{margin:4px 0} .hometabs button{padding:4px;font-size:14px} .homeform input{padding:5px 8px;margin-top:5px} .homego{margin-top:6px;padding:4px} .homelinks{margin-top:3px} }
-  @media (orientation:portrait){ .home{flex-direction:column} .homeart{flex:0 0 40vh;background-position:center 20%} .homeart:after{background:linear-gradient(180deg,rgba(21,18,38,0) 60%,#151226)} .homeside{flex:1 1 auto;padding:12px 16px} }
+  @media (orientation:portrait){ .home{flex-direction:column} .homeart{flex:0 0 40vh;height:40vh;max-width:100%;align-self:center;background-position:center} .homeart:after{background:linear-gradient(180deg,rgba(21,18,38,0) 60%,#151226)} .homeside{flex:1 1 auto;min-width:0;padding:12px 16px} }
   #overlay.soft{background:rgba(8,9,18,.78)}
   #choice{position:fixed;left:0;right:0;display:flex;flex-direction:column;align-items:center;text-align:center}
   #choice.solo{inset:0;justify-content:center;background:rgba(8,9,18,.78);box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
