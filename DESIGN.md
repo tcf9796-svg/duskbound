@@ -181,10 +181,8 @@ reconnect to a host that is still running.
 
 ## Campaign: five chapters
 
-Chapters 1–3 are the original biomes. **Chapters 4–5 biomes are placeholders:** new colour palettes ("The Storm
-Heights", "The Ember Court", marked `placeholder: true` in `data.js`, shown as "Chapter N (preview)") with the existing
-roaming enemies. Each chapter now has its own boss (see "Chapter bosses"). Still missing for chapters 4–5: unique
-roaming enemy types, map features, music and art.
+Each chapter has its own boss (see "Chapter bosses") and a biome that follows the boss's element (see "Chapter
+biomes"). Still shared by every chapter: the roaming enemy types and the music.
 
 ## Chapter bosses
 
@@ -244,8 +242,7 @@ Phase 2 shortens pauses to 75% and recoveries to 85%.
    combos, spear finishers throw the ring too.
 
 **Placeholders.** Boss and arena-object art is simple original shapes drawn in code; no sprite art, animation sets or
-boss-specific music/sounds yet (they reuse the game's synthesized effects). Chapters 4–5 still use placeholder
-biomes (new palettes "The Storm Heights" and "The Ember Court", existing roaming enemies).
+boss-specific music/sounds yet (they reuse the game's synthesized effects).
 
 ## Full screen
 
@@ -374,3 +371,22 @@ Permanent upgrades are bought with **profile-level points** (decided 2026-12-03;
   campaign clears (and those points) become experience, so nobody loses anything. Online merge: experience is replayed
   with the reward history (the higher total is kept as a floor), points take the higher per attribute, and `fitPoints`
   takes back any points above what the level gives.
+
+## Chapter biomes
+
+Every chapter's world follows its boss's element (decided 2026-12-03). `PAL` in `data.js` gives each chapter an
+`element` (the same as `BOSSES[i].element`, checked by a test) and a `theme`, which `art.js` uses for the ground
+details painted into the repeating ground tile (`groundTheme`), the shapes of trees and rocks (`drawObs`) and the
+ambient weather drawn over the world on every device (`drawAmbient`, no shared state). Obstacles keep the same
+collision circles, so the change is visual only.
+
+| Ch | Boss | Element | Biome | Ground | Trees / rocks | Weather |
+|---|---|---|---|---|---|---|
+| 1 | Elderoot | Forest | The Thornwood | grass | leafy trees, grey rocks | fireflies (more at night) |
+| 2 | Poseidon | Water | The Drowned Mire | puddles with ripples, lily pads | willows over pools, mossy rocks | light rain |
+| 3 | Gorath | Earth | The Shifting Sands (流沙荒原) | sand ripples, cracks, pebbles | saguaro cacti, layered mesas | drifting dust |
+| 4 | Raivolt | Lightning | The Storm Heights | cracked slate, violet veins | glowing crystal spires, slate | heavy rain, lightning flashes |
+| 5 | Nezha | Fire | The Ember Court | glowing lava cracks, ash | charred trees with ember tips, obsidian | rising embers, warm glow |
+| 6 | Meow Meow | Moon | The Moonlit Den | moonflowers | silver glowing trees, pale stones | twinkling sparkles |
+
+Chapter 3 was renamed from "The Ashen Reach" to "The Shifting Sands" to fit Gorath (earth).
