@@ -52,6 +52,8 @@ node tests/e2e/touchlayout.test.js
 node tests/e2e/meow.test.js
 node tests/e2e/home.test.js
 node tests/e2e/voicehud.test.js
+node tests/e2e/weapons.test.js
+node tests/e2e/damage.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -65,7 +67,7 @@ page by republishing `dist/artifact.html` to the URL above.
   to `play-and-record` only while the mic is on; menus are sticky so a swipe hides Safari's bars).
 - Host is authoritative. Chapter reward rolls are OFF (decided 2026-11-23, `CHAPTER_REWARDS.roll = false` in
   `meta.js`): finishing a chapter grants a chapter talent pick instead. With rolls on: one roll per player per chapter
-  (green 45 / blue 30 / purple 15 / yellow 7 / red 3 %, no "no reward"). Claims stay keyed `run:chapter:profile` and
+  (green 45 / blue 30 / purple 15 / yellow 7 / red 2 / orange 1 %, no "no reward"; orange added 2026-12-01). Claims stay keyed `run:chapter:profile` and
   are still recorded (the campaign clear after Chapter 5 rides on them), never rerolled; boss phases and summons never roll.
 - Difficulty: Normal → Nightmare → Hell → Inferno; a five-chapter clear unlocks only the next; a party may only
   play a difficulty every member has unlocked.
@@ -87,7 +89,7 @@ page by republishing `dist/artifact.html` to the URL above.
   host only lets a guest play a hero their profile owns. Rowan and Lumen cast a second skill from the dash slot.
 - The boss is unsealed early by standing in the altar ring for `UNSEAL_TIME` (5 s, `data.js`), not by pressing F;
   any living player counts, the host keeps the time, progress drains when the ring is empty.
-- Network messages changed: `PEER_PREFIX` is `duskbound-v12-`. Bump it whenever messages change.
+- Network messages changed: `PEER_PREFIX` is `duskbound-v14-`. Bump it whenever messages change.
 - Work happens on a branch, then a pull request into `main`. Pull before starting, so PC and phone sessions don't
   drift apart again.
 - Online profiles merge, never overwrite (`mergeProfiles`); sign-in is email + password with no email
@@ -110,6 +112,16 @@ page by republishing `dist/artifact.html` to the URL above.
 - In-game voice (co-op on the website, decided 2026-12-01): a row under the health panel on touch (🎙 mic on/off, 🔊 hear
   teammates on/off = `Voice.deaf`, remembered; TALK appears there once the mic is on in push-to-talk); desktop HUD boxes
   after Stats plus N (mic) / H (hear) keys, V to talk. Also a Hear teammates switch in Voice & sound.
+- Weapons (decided 2026-12-01): every hero, unlockables included, has one weapon per tier purple → yellow → red → orange
+  (orange = new top rarity, after red; 24 weapons in `WEAPONS`). With chapter rolls off they come from BOSS DROPS
+  (`WEAPON_DROP`, `rollWeaponDrop`): when the chapter ends each player may get the next tier for the hero they played,
+  capped by difficulty (Normal purple, Nightmare yellow, Hell red, Inferno orange), chance by chapter (30–50 %, Chapter 6
+  sure). It rides on the chapter claim (rarity + `w:` item: saved, merged, never rerolled); a higher tier auto-equips.
+- The lobby has no Voice button (removed 2026-12-01); voice settings are in game (🎙 / 🔊 row, pause screen).
+- Damage summary / chapter report (decided 2026-12-03): the end screen is one gold card table (`chapterReport()`): per
+  player portrait, hero, level, slain, damage this chapter (share bar + % in co-op), this run, drop / talent pick; party
+  total row in co-op; chapter talents as the card footer; host counts it (`dealt()`: hits without overkill, poison to whoever applied it), sends it in
+  snapshots (`dmc` / `dmr`); `nextChapter` resets the chapter count.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

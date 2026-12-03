@@ -263,7 +263,7 @@ function newPlayer(pid, hero, name) {
     id: pid, name, hero, x: 0, y: 0, tx: 0, ty: 0, r: 15, hp: h.hp, maxHp: h.hp, spd: h.spd, dmg: h.dmg, atkCd: h.atkCd,
     dmgMul: 1, asMul: 1, spdMul: 1, crit: 0.05, critMul: 1.75, lifesteal: 0, armor: 0, cdr: 1, pickR: 90, xpMul: 1,
     dashMax: h.dashes, dashes: h.dashes, dashRe: 0, nightDmg: 0, dayRegen: 0, spite: 0, chain: 0, venom: 0, exec: 0, embers: 1,
-    level: 1, xp: 0, gold: 0, kills: 0, tAtk: 0, tSkill: 0, tUlt: 0, iT: 0, dashT: 0, dashA: 0, dashHit: null, dashLock: 0, face: 0, swing: 0,
+    level: 1, xp: 0, gold: 0, kills: 0, dmgCh: 0, dmgRun: 0, tAtk: 0, tSkill: 0, tUlt: 0, iT: 0, dashT: 0, dashA: 0, dashHit: null, dashLock: 0, face: 0, swing: 0,
     ultT: 0, pulse: 0, combo: 0, flurry: null, talents: {}, h: {}, walk: 0, moving: false, healAcc: 0,
     pending: 0, choice: null, choiceSeq: 0, choiceTitle: '', down: false, rev: 0, tp: 0, remote: false,
     aim: { x: 0, y: 0 }, in: { mx: 0, my: 0, l: false, skill: false, dash: false, ult: false, interact: false, aim: { x: 0, y: 0 } }, cds: [0, 0, 0, 0],
@@ -392,6 +392,8 @@ function heal(p, v) {
   p.healAcc += p.hp - before; if (p.healAcc >= 3) { floatText(p.x, p.y - 26, '+' + Math.round(p.healAcc), '#8dff8a', 13); p.healAcc = 0; }
 }
 // o.flat: dmg is final (no multipliers or crits). o.shared: damage spread by a Soul Tether, which never spreads again.
+// Damage dealt (overkill not counted), for the end-of-chapter summary: this chapter and the whole run.
+function dealt(p, d) { if (p && d > 0 && typeof p.dmgCh === 'number') { p.dmgCh += d; p.dmgRun += d; } }
 function hitEnemy(p, e, dmg, o = {}) {
   if (e.dead) return 0;
   let d = dmg, crit = false;
@@ -407,7 +409,7 @@ function hitEnemy(p, e, dmg, o = {}) {
   }
   if (e.invuln) { if (!o.quiet) floatText(e.x, e.y - e.r - 4, T('Immune'), '#9a96b8', 12); return 0; }
   if (e.armor) d *= 1 - e.armor; if (e.vuln) d *= BOSS_VULN;
-  d = Math.max(1, Math.round(d)); if (bossLinkHit(e, d)) { e.flash = 0.1; floatText(e.x, e.y - e.r - 4, d, '#9ff0ff', 15); return d; } e.hp -= d; e.flash = 0.1;
+  d = Math.max(1, Math.round(d)); if (bossLinkHit(e, d)) { dealt(p, d); e.flash = 0.1; floatText(e.x, e.y - e.r - 4, d, '#9ff0ff', 15); return d; } dealt(p, Math.min(d, Math.max(0, e.hp))); e.hp -= d; e.flash = 0.1;
   if (!o.shared && !o.dot && e.tid) shareTether(p, e, d); // direct damage only
   if (!e.aggro) alertPack(e);
   if (o.kb && e.type !== 'boss' && !e.anchor) { const a = angTo(p, e); e.kbx += Math.cos(a) * o.kb; e.kby += Math.sin(a) * o.kb; }
@@ -861,7 +863,7 @@ function gainXp(p, v) {
 function updEnemy(e, dt) {
   e.flash -= dt;
   talentEnemyTick(e, dt); if (e.dead) return; // bleed, marks
-  if (e.poisT > 0) { e.poisT -= dt; e.poisTick -= dt; if (e.poisTick <= 0) { e.poisTick = 0.5; e.hp -= e.poisD * 0.5; floatText(e.x, e.y - e.r, Math.round(e.poisD * 0.5), '#a6e36a', 12); if (e.hp <= 0) { killEnemy(e, e.poisBy); return; } } }
+  if (e.poisT > 0) { e.poisT -= dt; e.poisTick -= dt; if (e.poisTick <= 0) { e.poisTick = 0.5; dealt(e.poisBy, Math.min(e.poisD * 0.5, Math.max(0, e.hp))); e.hp -= e.poisD * 0.5; floatText(e.x, e.y - e.r, Math.round(e.poisD * 0.5), '#a6e36a', 12); if (e.hp <= 0) { killEnemy(e, e.poisBy); return; } } }
   // p may be a player or one of Mira's decoys (p.dec); decoys draw attacks but cannot be hurt.
   const p = enemyTarget(e); e.tgt = p; if (!p) return;
   const d = dist(e, p);
@@ -1001,7 +1003,10 @@ function chapterComplete() {
     const claim = key + ':' + pid;
     let r = net.claims.get(claim);
     if (!r) {
-      const roll = CHAPTER_REWARDS.roll ? rollReward({ ...(p.lo || {}), chapter: game.chapter }) : { rarity: null, item: null }; r = { claim, pid, id: p.id, name: p.name, rarity: roll.rarity, item: roll.item, ch: game.chapter, diff: game.diff, run: game.runId, final: game.over === 'final', meow: game.over === 'meow' }; net.claims.set(claim, r);
+      const drop = CHAPTER_REWARDS.roll ? null : rollWeaponDrop(p.hero, (p.lo && p.lo.weapons) || [], game.diff, game.chapter); // boss weapon drop
+      const roll = CHAPTER_REWARDS.roll ? rollReward({ ...(p.lo || {}), chapter: game.chapter }) : drop ? { rarity: WEAPONS[drop].rarity, item: 'w:' + drop } : { rarity: null, item: null };
+      if (drop && p.lo) p.lo.weapons = (p.lo.weapons || []).concat(drop); /* the next boss this run offers the tier after it */
+      r = { claim, pid, id: p.id, name: p.name, rarity: roll.rarity, item: roll.item, ch: game.chapter, diff: game.diff, run: game.runId, final: game.over === 'final', meow: game.over === 'meow' }; net.claims.set(claim, r);
       // chapter talent pick: earned with this roll's result (CHAPTER_TALENT in meta.js); once per claim, never rerolled
       if (earnsChapterTalent(r.item, game.chapter)) { r.ct = 1; p.ctPending = (p.ctPending || 0) + 1; }
     }
@@ -1022,7 +1027,8 @@ function receiveReward(m) {
   const valid = m.rarity === null || (RARITIES.includes(m.rarity) && typeof m.item === 'string' && (m.item === 'keepsake' || itemAvailable(m.item, { weapons: [], talents: {}, upgrades: {}, characters: [], chapter: 99 }) || /^u:/.test(m.item)));
   if (!valid) return;
   if (grantReward(PROFILE, m.claim, m.rarity, m.rarity ? m.item : null, { chapter: m.ch, diff: m.diff })) {
-    if (m.rarity) banner(rarityName(m.rarity) + ' reward', itemLabel(m.item), 4, me && me.id);
+    if (m.rarity && /^w:/.test(m.item || '') && !CHAPTER_REWARDS.roll) banner('Weapon upgrade!', T(rarityName(m.rarity)) + ' · ' + T(WEAPONS[m.item.slice(2)] ? WEAPONS[m.item.slice(2)].name : m.item), 4.5, me && me.id);
+    else if (m.rarity) banner(rarityName(m.rarity) + ' reward', itemLabel(m.item), 4, me && me.id);
   }
   if (m.meow && recordMeow(PROFILE, m.run)) setTimeout(() => banner('Meow Meow defeated', 'Hidden boss · Inferno', 5), 1200);
   if (m.final) {
@@ -1045,7 +1051,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v12-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v14-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };
@@ -1331,7 +1337,7 @@ function worldMsg(pid) {
 function sendWorld() { for (const c of net.conns) { c.inGame = true; c.send(worldMsg(c.pid)); } }
 function snapPlayer(p) {
   return {
-    id: p.id, x: r1(p.x), y: r1(p.y), f: r2(p.face), hp: r1(p.hp), mh: p.maxHp, lv: p.level, xp: r1(p.xp), g: p.gold, k: p.kills, em: p.embers,
+    id: p.id, x: r1(p.x), y: r1(p.y), f: r2(p.face), hp: r1(p.hp), mh: p.maxHp, lv: p.level, xp: r1(p.xp), g: p.gold, k: p.kills, em: p.embers, dmc: Math.round(p.dmgCh), dmr: Math.round(p.dmgRun),
     ta: r2(Math.max(0, p.tAtk)), ts: r2(Math.max(0, p.tSkill)), tu: r2(Math.max(0, p.tUlt)), d: p.dashes, dr: r2(p.dashRe), dm: p.dashMax, cds: p.cds.map(r2),
     it: p.iT > 0 ? 1 : 0, sw: r2(p.swing), ut: r1(Math.max(0, p.ultT)), mv: p.moving ? 1 : 0, dn: p.down ? 1 : 0, rv: r2(p.rev), dt: p.dashT > 0 ? 1 : 0, tp: p.tp,
     fl: p.flurry ? 1 : 0, sp: r1(p.spd * p.spdMul * hasteMul(p)), pr: p.pickR | 0,
@@ -1407,11 +1413,11 @@ function applySnap(s) {
   game.boss = g[3] ? { x: g[3][0], y: g[3][1], hp: g[3][2], maxHp: 1, phase: g[3][3], armor: g[3][4], hidden: !!g[3][5], vuln: !!g[3][8], lives: g[3][9] || 0 } : null;
   game.arena = g[3] ? { x: g[3][6], y: g[3][7] } : null;
   hazards = (s.X || []).map(hzFromSnap);
-  if ((g[4] || null) !== game.over) { game.over = g[4] || null; if (game.over) showEnd(); else hide(); }
+  let endNow = false; if ((g[4] || null) !== game.over) { game.over = g[4] || null; if (game.over) endNow = true; else hide(); } // drawn below, once the players are updated
   players = players.filter(p => s.P.some(q => q.id === p.id));
   for (const q of s.P) {
     const p = players.find(o => o.id === q.id); if (!p) continue;
-    p.hp = q.hp; p.maxHp = q.mh; p.level = q.lv; p.xp = q.xp; p.gold = q.g; p.kills = q.k; p.embers = q.em;
+    p.hp = q.hp; p.maxHp = q.mh; p.level = q.lv; p.xp = q.xp; p.gold = q.g; p.kills = q.k; p.embers = q.em; p.dmgCh = num(q.dmc); p.dmgRun = num(q.dmr);
     p.tAtk = q.ta; p.tSkill = q.ts; p.tUlt = q.tu; p.dashRe = q.dr; p.dashMax = q.dm; p.cds = q.cds; if (!(p === me && p.dashLock > 0)) p.dashes = q.d;
     p.iT = q.it ? 0.2 : 0; p.swing = q.sw; p.ultT = q.ut; p.down = !!q.dn; p.rev = q.rv; p.flurry = q.fl ? 1 : null; p.spd = q.sp; p.spdMul = 1; p.pickR = q.pr;
     p.roots = q.rc | 0; p.lan = num(q.ln); p.lanMax = num(q.lm, LANTERN_MAX); p.shield = num(q.sh); p.decoyOn = !!q.dc;
@@ -1435,6 +1441,7 @@ function applySnap(s) {
   // chapter talent offer: shown until the player picks; the pick only takes effect once the host accepts it (tl)
   if (s.ct && s.ct.q !== net.ctPicked && Array.isArray(s.ct.ids)) { me.ctChoice = s.ct.ids.filter(id => heroTalent(me.hero, id)); me.ctSeq = s.ct.q; } else me.ctChoice = null;
   if (s.c && s.c.q !== net.pickedSeq) { me.choice = s.c.ids.map(id => TALENTS.find(t => t.id === id)).filter(Boolean); me.choiceSeq = s.c.q; me.choiceTitle = s.c.title; } else me.choice = null;
+  if (endNow) showEnd();
 }
 function clientUpdate(dt) {
   if (game.paused) return; // co-op pause: the host's world is frozen, so is ours
@@ -1938,9 +1945,9 @@ function showLobby() {
   h += '</div></div>' + heroCards(net.hero, true);
   h += '<div class="bar">' + (host ? '<label class="fld"><span>' + L('Difficulty', '難度') + '</span>' + diffSelect('diffsel', partyDiffOk, true) + '</label>' : '<span class="fld">' + L('Difficulty: ', '難度：') + T(DIFF(net.diff).name) + '</span>') +
     (host ? '<button id="start" class="gold">' + (net.lobby.length > 1 ? L('Set out (' + net.lobby.length + ' players)', '出發（' + net.lobby.length + ' 人）') : L('Set out alone', '獨自出發')) + '</button>' : '<span class="wait">' + L('Waiting for the host to set out…', '等待房主出發…') + '</span>') +
-    (NetT.voice ? '<button id="voiceb" class="ghost">🎙 ' + L('Voice', '語音') + '</button>' : '') + '<span class="vsep"></span><button id="leave" class="ghost">' + L('Leave', '離開') + '</button></div>' +
+    '<span class="vsep"></span><button id="leave" class="ghost">' + L('Leave', '離開') + '</button></div>' +
     (host ? '<div class="hdet">' + L('Only difficulties every player has unlocked.', '只能選擇所有人都已解鎖的難度。') + '</div>' : '');
-  show(h, false, 'scene'); bindHeroCards(selectHero); bindScene(showLobby, null); if ($('voiceb')) $('voiceb').onclick = () => showVoice(showLobby);
+  show(h, false, 'scene'); bindHeroCards(selectHero); bindScene(showLobby, null);
   if (host) { $('start').onclick = startHosted; $('diffsel').onchange = e => { if (partyDiffOk(e.target.value)) { setDiff(e.target.value); sendLobby(); } showLobby(); }; }
   $('leave').onclick = () => { leaveNet(); showMenu(); };
 }
@@ -2116,10 +2123,9 @@ function chooseTalent(i) {
 }
 function showEnd() {
   if (!me) return;
-  const st = '<div class="stats">' + players.map(p => esc(p.name) + ' — ' + T(HEROES[p.hero].name) + ' · ' + L('Lv ', '等級 ') + p.level + ' · ' + L(p.kills + ' slain', '擊殺 ' + p.kills)).join('<br>') + '<br>' + T('Chapter ' + game.chapter) + '</div>';
-  const rws = game.rewards && (CHAPTER_REWARDS.roll ? game.rewards : game.rewards.filter(r => r.ct));
-  const rw = rws && rws.length ? '<div class="stats"><b>' + (CHAPTER_REWARDS.roll ? L('Chapter reward', '章節獎勵') : L('Chapter talent', '章節天賦')) + '</b><br>' + rws.map(r => esc(r.name) + ' — ' + (r.rarity ? '<span style="color:' + RARITY_COLORS[r.rarity] + '">' + T(RARITY_NAMES[r.rarity]) + '</span> · ' + esc(T(itemLabel(r.item))) : CHAPTER_REWARDS.roll ? L('No reward', '沒有獎勵') : '') + (r.ct ? (r.rarity || CHAPTER_REWARDS.roll ? ' · ' : '') + '<b>' + L('choose a hero talent next chapter', '下一章選擇英雄天賦') + '</b>' : '')).join('<br>') + '</div>' : '';
-  const bl = game.over === 'win' ? buildHtml(me) : '';
+  const st = chapterReport();
+  const rw = '';
+  const bl = ''; // chapter talents now sit inside the report card
   const guest = net.mode === 'client', wait = '<div class="wait">' + L('Waiting for the host…', '等待房主…') + '</div><button id="leave" class="ghost">' + L('Leave party', '離開隊伍') + '</button>';
   if (game.over === 'dead') show('<h2>' + L('The dusk takes you', '你被暮色吞沒') + '</h2><div class="sub">' + L('The wood closes over another lantern.', '森林又吞沒了一盞燈火。') + '</div>' + st + rw + (guest ? wait : '<button id="again">' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Try again', '再試一次')) + '</button>'), true);
   else if (game.over === 'win') show('<h2>' + L(bossCfg(game.chapter).name + ' falls', T(bossCfg(game.chapter).name) + '倒下了') + '</h2><div class="sub">' + L('The path runs deeper. ' + PAL[game.chapter % PAL.length].name + ' awaits — and ' + bossCfg(game.chapter + 1).name + ', who is stronger still.', '道路通往更深處。' + T(PAL[game.chapter % PAL.length].name) + '在等著你，還有更加強大的' + T(bossCfg(game.chapter + 1).name) + '。') + '</div>' + st + rw + bl + (guest ? wait : '<button id="next">' + L('Press on', '繼續前進') + '</button>'), true);
@@ -2128,11 +2134,32 @@ function showEnd() {
     show('<h1>' + L('DAWN', '黎明') + '</h1><div class="sub">' + L('Nezha lowers his spear: the divine trial is won. For the first time in an age, morning comes and stays.', '哪吒放下火尖槍：神之試煉已經通過。漫長歲月以來，晨光第一次降臨並且留了下來。') + '</div>' + st + rw +
       (paws ? '<div class="sub paws">🐾 ' + L('…but small pawprints lead off into the last of the night.', '……但一串小小的貓掌印，正走向殘留的夜色。') + ' 🐾</div>' : '') +
       (guest ? wait : '<div class="row">' + (paws ? '<button id="paws">' + L('Follow the pawprints', '追隨貓掌印') + '</button>' : '') + '<button id="again"' + (paws ? ' class="ghost"' : '') + '>' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Play again', '再玩一次')) + '</button></div>')); }
+  drawReportPortraits(); overlay.classList.add('endov');
   if ($('again')) $('again').onclick = endRun;
   if ($('next')) $('next').onclick = nextChapter;
   if ($('paws')) $('paws').onclick = nextChapter; // hidden Chapter 6: Meow Meow
   if ($('leave')) $('leave').onclick = () => { leaveNet(); showMenu(); };
 }
+// The chapter report: one tidy table, a row per player (portrait, hero, level, slain, damage this chapter with its share,
+// damage this run, boss drop / talent pick), and the party total in co-op.
+function chapterReport() {
+  const fmt = n => Math.round(n || 0).toLocaleString('en-US'), tot = players.reduce((a, p) => a + (p.dmgCh || 0), 0), co = players.length > 1;
+  const best = Math.max(1, ...players.map(p => p.dmgCh || 0)), rw = id => (game.rewards || []).find(r => r.id === id);
+  const head = (game.chapter > CHAPTERS ? T('Hidden chapter') : T('Chapter ' + game.chapter)) + ' · ' + T(DIFF(game.diff).name);
+  let h = '<section class="pcard report"><div class="phead"><span class="ptl">📜 ' + L('Chapter report', '章節報告') + '</span><span class="rsub">' + head + '</span></div>' +
+    '<table class="rtab"><thead><tr><th>' + L('Player', '玩家') + '</th><th>' + L('Lv', '等級') + '</th><th>' + L('Slain', '擊殺') + '</th><th class="rd">' + L('Damage this chapter', '本章傷害') + '</th><th>' + L('This run', '本局') + '</th><th>' + L('Rewards', '獎勵') + '</th></tr></thead><tbody>';
+  for (const p of players) {
+    const r = rw(p.id), share = co && tot ? Math.round(100 * (p.dmgCh || 0) / tot) : null;
+    const prize = (r && r.rarity ? '<span class="rw" style="color:' + RARITY_COLORS[r.rarity] + ';border-color:' + RARITY_COLORS[r.rarity] + '">' + esc(T(r.item && r.item.startsWith('w:') && WEAPONS[r.item.slice(2)] ? WEAPONS[r.item.slice(2)].name : itemLabel(r.item))) + '</span>' : '') +
+      (r && r.ct ? '<span class="rw ct">✦ ' + L('Talent pick', '天賦選擇') + '</span>' : '') || '<span class="none">—</span>';
+    h += '<tr' + (p === me ? ' class="me"' : '') + '><td><div class="rp"><canvas width="34" height="34" data-p="' + p.hero + '"></canvas><span><b>' + esc(p.name) + '</b><i style="color:' + HEROES[p.hero].color + '">' + T(HEROES[p.hero].name) + '</i></span></div></td>' +
+      '<td>' + p.level + '</td><td>' + p.kills + '</td><td class="rd"><span class="dmg">' + fmt(p.dmgCh) + '</span>' + (share !== null ? ' <span class="pct">' + share + '%</span>' : '') +
+      '<span class="sbar"><span style="width:' + Math.round(100 * (p.dmgCh || 0) / best) + '%;background:' + HEROES[p.hero].color + '"></span></span></td><td class="rn">' + fmt(p.dmgRun) + '</td><td class="rr">' + prize + '</td></tr>';
+  }
+  if (co) h += '<tr class="tot"><td>' + L('Party total', '隊伍合計') + '</td><td></td><td>' + players.reduce((a, p) => a + p.kills, 0) + '</td><td class="rd"><span class="dmg">' + fmt(tot) + '</span></td><td class="rn">' + fmt(players.reduce((a, p) => a + (p.dmgRun || 0), 0)) + '</td><td></td></tr>';
+  return h + '</tbody></table>' + (game.over === 'win' ? buildHtml(me) : '') + '</section>';
+}
+function drawReportPortraits() { overlay.querySelectorAll('.rtab canvas[data-p]').forEach(cn => drawHero(cn.getContext('2d'), cn.dataset.p, 17, 25, -0.5, 0, { scale: 0.72 })); }
 function endRun() {
   if (net.mode === 'host') { net.away.clear(); game.state = 'lobby'; game.over = null; me = null; players = []; for (const c of net.conns) c.inGame = false; sendLobby(); showLobby(); }
   else showMenu();
@@ -2141,7 +2168,7 @@ function nextChapter() {
   // after Chapter 5 on Inferno the run may go on to the hidden Chapter 6 (Meow Meow)
   if (!(game.over === 'win' || game.over === 'final' && game.diff === 'inferno' && game.chapter === CHAPTERS)) return;
   const ch = game.chapter + 1, keep = { diff: game.diff, runId: game.runId }; game = newGame(); Object.assign(game, keep); game.chapter = ch; night = 0;
-  for (const p of players) { p.down = false; p.rev = 0; p.flurry = null; p.dashT = 0; p.ultT = 0; if (p.hp <= 0) p.hp = 1; } // cleanup: no Final Curtain / Aftergrowth
+  for (const p of players) { p.dmgCh = 0; p.down = false; p.rev = 0; p.flurry = null; p.dashT = 0; p.ultT = 0; if (p.hp <= 0) p.hp = 1; } // cleanup: no Final Curtain / Aftergrowth
   genWorld(); for (const p of players) heal(p, p.maxHp * 0.5);
   hide(); banner(world.pal.name, chapterSub(), 4); sfx('dawn');
   if (net.mode === 'host') sendWorld();

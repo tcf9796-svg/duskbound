@@ -321,3 +321,28 @@ gold-framed panel on the right offers:
 - Signed in: the account email, **Play**, and Sign out. On the claude.ai page (no online profiles): **Play** only.
 
 Language and full-screen buttons sit top right. The main menu has a **Home / 首頁** button back to it.
+
+## Weapons and boss drops
+
+Six rarities now: green, blue, purple, yellow, red and **orange** (the rarest, after red; 1 % if chapter rolls come
+back, taken from red's 3 %). Every hero has one weapon per tier, purple → yellow → red → orange:
+
+| Hero | Purple | Yellow | Red | Orange |
+|---|---|---|---|---|
+| Bramble | Thornmaul | Elder Bough | Gloam Antler | Worldroot Maul |
+| Wick | Cinderglass Lantern | Sun Lantern | Starwick | Dawnbrand Lantern |
+| Vesper | Mothfang Blades | Dusk Needles | Eclipse Edge | Nightsilk Twinblades |
+| Rowan | Barkhide Shield | Thornguard | Heartwood Bulwark | Ancient Oak Aegis |
+| Mira | Shard Knives | Prism Blade | Mirrorfang | Kaleidoscope Edge |
+| Lumen | Emberglass Lamp | Kinlight Censer | Star-Bound Lantern | Aurora Lantern |
+
+The unlockable heroes' weapons build on their own kits: Rowan gains health and damage reduction and a stronger Root
+Snare and Shelterwood; Mira gains crits, longer-lasting decoys and a bigger Blind Spot bonus; Lumen gains lantern energy, stronger
+Guiding Wisp shields and faster cooldowns.
+
+**How they are earned (boss drops).** Chapter reward rolls are off, so weapons drop from bosses: when a chapter ends,
+each player may receive the **next** weapon tier for the hero they played (above the best one they own), capped by
+difficulty — Normal purple, Nightmare yellow, Hell red, Inferno orange. Chance per player: 30 / 35 / 40 / 45 / 50 % in
+Chapters 1–5 and certain after Meow Meow (Chapter 6). The drop is the chapter claim's reward (rarity + `w:` item), so it
+is saved once, merged into online profiles and never rerolled; a higher tier is equipped automatically, and the next
+boss of the same run offers the tier after it.
