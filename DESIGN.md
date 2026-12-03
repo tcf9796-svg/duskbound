@@ -346,3 +346,31 @@ difficulty — Normal purple, Nightmare yellow, Hell red, Inferno orange. Chance
 Chapters 1–5 and certain after Meow Meow (Chapter 6). The drop is the chapter claim's reward (rarity + `w:` item), so it
 is saved once, merged into online profiles and never rerolled; a higher tier is equipped automatically, and the next
 boss of the same run offers the tier after it.
+
+## Permanent upgrades: profile level and points
+
+Permanent upgrades are bought with **profile-level points** (decided 2026-12-03; tunables in `PROFILE_LEVEL` and
+`UPGRADES`, `meta.js`).
+
+- **Level 1 to 50** from experience. Going from level L to L+1 costs 60 + 10 × (L − 1); level 50 takes 14,700.
+- **Experience** comes from completed chapters (once per chapter claim, so never twice for the same chapter):
+  100 × difficulty (Normal 1, Nightmare 1.5, Hell 2.5, Inferno 4), × 3 for the hidden Chapter 6. A full Inferno
+  campaign is 2,000. (Chapter rolls, if turned back on, turn old `u:` upgrade rewards into 60 experience.)
+- **Points:** level N = N points. Each goes into one attribute, each with its own maximum:
+
+| Attribute | Per point | Max points | Max bonus |
+|---|---|---|---|
+| Max health | +4 | 15 | +60 |
+| Damage | +2 % | 15 | +30 % |
+| Move speed | +1 % | 15 | +15 % |
+| Critical chance | +1 % | 10 | +10 % |
+| Starting gold | +10 | 10 | +100 |
+
+  50 points against 65 possible, so builds differ. **Reset** on the Profile screen gives every point back (free).
+- **Screens:** the Profile's upgrades card shows the level, an experience bar, unspent points and a + on each attribute;
+  the menu's Profile button shows the level and a badge with unspent points; a "Level up!" banner follows a chapter.
+- **Saving:** `prof.pts` (points per attribute) is stored; `prof.upgrades` holds the derived amounts that loadouts and
+  `applyLoadout` already use. Older profiles migrate once (`pv` 2): their upgrade amounts become points and their past
+  campaign clears (and those points) become experience, so nobody loses anything. Online merge: experience is replayed
+  with the reward history (the higher total is kept as a floor), points take the higher per attribute, and `fitPoints`
+  takes back any points above what the level gives.

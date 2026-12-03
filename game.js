@@ -1026,7 +1026,9 @@ function receiveReward(m) {
   if (typeof m.claim !== 'string' || !m.claim.endsWith(':' + PROFILE.id)) return;
   const valid = m.rarity === null || (RARITIES.includes(m.rarity) && typeof m.item === 'string' && (m.item === 'keepsake' || itemAvailable(m.item, { weapons: [], talents: {}, upgrades: {}, characters: [], chapter: 99 }) || /^u:/.test(m.item)));
   if (!valid) return;
+  const lv0 = pointsOf(PROFILE);
   if (grantReward(PROFILE, m.claim, m.rarity, m.rarity ? m.item : null, { chapter: m.ch, diff: m.diff })) {
+    const lv1 = pointsOf(PROFILE); if (lv1 > lv0) setTimeout(() => banner('Level up! Lv ' + lv1, (lv1 - lv0 === 1 ? '1 point' : (lv1 - lv0) + ' points') + ' to spend in Profile', 4, me && me.id), m.rarity ? 4600 : 600);
     if (m.rarity && /^w:/.test(m.item || '') && !CHAPTER_REWARDS.roll) banner('Weapon upgrade!', T(rarityName(m.rarity)) + ' · ' + T(WEAPONS[m.item.slice(2)] ? WEAPONS[m.item.slice(2)].name : m.item), 4.5, me && me.id);
     else if (m.rarity) banner(rarityName(m.rarity) + ' reward', itemLabel(m.item), 4, me && me.id);
   }
@@ -1913,7 +1915,7 @@ function showMenu(msg) {
     '<label class="fld"><span>' + L('Difficulty', '難度') + '</span>' + diffSelect('diffsel', d => PROFILE.unlocked.includes(d), true) + '</label>' +
     '<button id="solo" class="gold">' + L('Play solo', '單人遊玩') + '</button><button id="hostb" class="ghost">' + L('Host co-op', '建立房間') + '</button>' +
     '<span class="grp"><input id="code" maxlength="5" placeholder="' + L('Room code', '房間代碼') + '" autocomplete="off" value="' + esc(lastRoom()) + '"><button id="joinb" class="gold">' + L('Join', '加入') + '</button></span>' +
-    '<span class="vsep"></span><button id="profb" class="ghost">👤 ' + L('Profile', '個人檔案') + '</button></div>' +
+    '<span class="vsep"></span><button id="profb" class="ghost">👤 ' + L('Profile', '個人檔案') + ' · ' + L('Lv ', '等級 ') + pointsOf(PROFILE) + (freePoints(PROFILE) ? ' <span class="dot">' + freePoints(PROFILE) + '</span>' : '') + '</button></div>' +
     '<div id="msg">' + esc(T(msg) || '') + '</div>', false, 'scene');
   bindScene(() => { saveName(); showMenu(msg); }, () => { saveName(); showHome(); });
   $('swipehint').textContent = L('⇡ Swipe up to hide Safari’s bars', '⇡ 向上滑動即可隱藏 Safari 工具列');
@@ -2021,8 +2023,12 @@ function showProfile(extra) {
   L1 += '<section class="pcard"><div class="phead"><span class="ptl">📊 ' + L('Difficulties', '難度統計') + '</span></div><div class="tiles">' + DIFFICULTIES.map(d => { const on = P.unlocked.includes(d.id);
     return '<div class="tile' + (on ? '' : ' off') + '"><span class="ic">' + (on ? DICON[d.id] || '✦' : '🔒') + '</span><span>' + T(d.name) + (on ? ' ×' + (P.cleared[d.id] || 0) : '') + '</span></div>'; }).join('') + '</div>' +
     (P.meow ? '<div class="pbody small">🐾 ' + L('Meow Meow defeated ×' + P.meow, '擊敗喵喵 ×' + P.meow) + '</div>' : '') + '</section>';
-  L1 += '<section class="pcard"><div class="phead"><span class="ptl">✨ ' + L('Upgrades (permanent)', '強化（永久）') + '</span></div><div class="tiles">' + Object.keys(UPGRADES).map(k => { const v = P.upgrades[k] || 0;
-    return '<div class="tile' + (v ? '' : ' off') + '"><span class="ic">' + (UICON[k] || '✦') + '</span><span>' + T(UPGRADES[k].name) + '<br><b>+' + v + UPGRADES[k].unit + '</b></span></div>'; }).join('') + '</div>';
+  const lv = levelOf(P.xp), free = freePoints(P);
+  L1 += '<section class="pcard"><div class="phead"><span class="ptl">✨ ' + L('Upgrades (permanent)', '強化（永久）') + '</span><span class="chip lvl">' + L('Lv ', '等級 ') + lv.level + ' / ' + PROFILE_LEVEL.max + '</span>' +
+    '<span class="chip ' + (free ? 'ok' : 'off') + '" id="pfree">' + L('Points: ', '可用點數：') + free + '</span>' + (spentOf(P) ? '<button id="preset" class="ghost">' + L('Reset', '重設') + '</button>' : '') + '</div>' +
+    '<div class="xpbar"><span style="width:' + (lv.need ? Math.round(100 * lv.into / lv.need) : 100) + '%"></span></div><div class="pbody small">' + (lv.need ? L('Experience ' + lv.into + ' / ' + lv.need + ' to level ' + (lv.level + 1) + ' · earned by completing chapters (more on harder difficulties)', '經驗 ' + lv.into + ' / ' + lv.need + '，升至等級 ' + (lv.level + 1) + ' · 完成章節即可獲得（難度越高越多）') : L('Maximum level', '已達最高等級')) + '</div><div class="tiles">' +
+    Object.keys(UPGRADES).map(k => { const U = UPGRADES[k], n = P.pts[k] || 0, can = free > 0 && n < U.max;
+      return '<div class="tile' + (n ? '' : ' off') + '"><span class="ic">' + (UICON[k] || '✦') + '</span><span>' + T(U.name) + '<br><b>+' + n * U.per + U.unit + '</b> <i class="pn2">' + n + '/' + U.max + '</i></span>' + (can ? '<button class="plus" data-up="' + k + '" title="+' + U.per + U.unit + '">+</button>' : '') + '</div>'; }).join('') + '</div>';
   const tal = Object.keys(P.talents).filter(k => P.talents[k] > 0 && !(TALENTS.find(t => t.id === k) || {}).filler).map(k => T((TALENTS.find(t => t.id === k) || { name: k }).name));
   L1 += '<div class="pbody small">' + L('Starting talents: ', '初始天賦：') + (tal.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>') + '</div></section>';
   const rec = P.rewards.slice(-8).reverse();
@@ -2039,6 +2045,8 @@ function showProfile(extra) {
     '<div class="pgrid"><div class="pcol">' + L1 + '</div><div class="pcol">' + R1 + '</div></div>', false, 'scene');
   bindScene(() => showProfile(extra), () => showHome()); bindCloud();
   overlay.querySelectorAll('.wrow canvas[data-p]').forEach(cn => drawHero(cn.getContext('2d'), cn.dataset.p, 20, 29, -0.5, 0, { scale: 0.85, ghost: !unlocked(cn.dataset.p) }));
+  overlay.querySelectorAll('.plus').forEach(b => b.onclick = () => { if (spendPoint(PROFILE, b.dataset.up)) { saveMe(); showProfile(extra); } });
+  if ($('preset')) $('preset').onclick = () => { resetPoints(PROFILE); saveMe(); showProfile(extra); };
   document.querySelectorAll('.wsel').forEach(s => s.onchange = () => { const hero = s.dataset.hero; if (s.value) PROFILE.equipped[hero] = s.value; else delete PROFILE.equipped[hero]; saveMe(); });
   $('pback').onclick = () => showMenu();
   $('pexp').onclick = () => { showProfile('<textarea id="pcode" readonly rows="3" class="pcode">' + exportProfile(PROFILE) + '</textarea>'); const t = $('pcode'); t.focus(); t.select(); };

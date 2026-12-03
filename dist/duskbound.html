@@ -67,6 +67,11 @@
   button.gold{background:linear-gradient(#f9e2a2,#ddb35c);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 2px 0 #8f6d2c;color:#1a1626;font-weight:bold}
   .bar button.ghost,.pcard button.ghost,.back{border-color:#c9a65a;color:#f3d48a}
   .dmgline{color:#d8d2ee;font-size:.92em} .dmgline b{color:#ffb070;font-weight:normal}
+  /* profile level and points */
+  .xpbar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);margin-top:8px;overflow:hidden} .xpbar span{display:block;height:100%;background:linear-gradient(90deg,#ddb35c,#f9e2a2)}
+  .chip.lvl{color:#f3d48a;background:rgba(243,212,138,.12)} .tile{position:relative} .tile .pn2{font-style:normal;font-size:11.5px;color:#a9a3c4}
+  .tile .plus{position:absolute;top:-8px;right:-8px;width:26px;height:26px;padding:0;border-radius:50%;font-size:18px;line-height:24px;font-weight:bold;background:linear-gradient(#f9e2a2,#ddb35c);color:#1a1626;box-shadow:0 2px 0 #8f6d2c}
+  #profb .dot{display:inline-block;min-width:18px;border-radius:9px;background:#ff7a5a;color:#fff;font-size:12px;line-height:18px;padding:0 4px;margin-left:4px}
   /* chapter report (end screen) */
   .report{width:min(860px,100%);box-sizing:border-box;margin:10px 0 4px;text-align:left}
   .rsub{color:#c9c4dc;font-size:14px}
@@ -104,7 +109,7 @@
   .lnk{color:#f3d48a;cursor:pointer;text-decoration:underline}
   .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-top:10px}
   .tile{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 8px;border:1px solid #5a4c7a;border-radius:10px;background:rgba(20,16,34,.6);color:#e8e2d0;font-size:15px;text-align:center;line-height:1.3}
-  .tile .ic{font-size:22px} .tile b{color:#f3d48a;font-weight:normal;font-size:16px} .tile.off{opacity:.5}
+  .tile .ic{font-size:22px} .tile b{color:#f3d48a;font-weight:normal;font-size:16px} .tile.off>span{opacity:.5}
   .wlist{margin-top:6px} .wrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(90,76,122,.5)} .wrow:last-child{border-bottom:0}
   .wrow canvas{width:40px;height:40px;flex:0 0 40px} .wn{width:64px;flex:0 0 auto;color:#e8e2d0} .wrow select{flex:1;min-width:0;font-size:13.5px;padding:5px 8px} .wrow .none{color:#8a84a8}
   .pbtns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap} .pbtns button{min-width:140px}
@@ -697,7 +702,7 @@ const ZH = {
 // Text built from parts: [English pattern, Chinese template using $1, $2...]
 const ZH_RX = [
   [/^Day (\d+)$/, '第 $1 天'], [/^Level (\d+)$/, '等級 $1'], [/^Chapter (\d+)$/, '第 $1 章'], [/^(\d+) remaining$/, '剩餘 $1'],
-  [/^Buy a boon — (\d+) gold$/, '購買祝福 — $1 金幣'], [/^A life lost — (\d+) left$/, '失去一條命 — 還剩 $1 條'], [/^(.+) has fallen$/, '$1 倒下了'], [/^(.+) is back up$/, '$1 重新站起來了'],
+  [/^Buy a boon — (\d+) gold$/, '購買祝福 — $1 金幣'], [/^A life lost — (\d+) left$/, '失去一條命 — 還剩 $1 條'], [/^Level up! Lv (\d+)$/, '升級！等級 $1'], [/^(\d+) points? to spend in Profile$/, '個人檔案有 $1 點可分配'], [/^(.+) has fallen$/, '$1 倒下了'], [/^(.+) is back up$/, '$1 重新站起來了'],
   [/^(.+) left the party$/, '$1 離開了隊伍'], [/^Stand in the ring for (\d+(?:\.\d+)?) s to unseal (.+)$/, '站在法陣中 $1 秒即可解封$2'], [/^Blocked · root (\d+)$/, '格擋 · 深根 $1'], [/^Deep Roots ×(\d+)$/, '深根 ×$1'], [/^Character: (.+)$/, '角色：$1'], [/^(Green|Blue|Purple|Yellow|Red) reward$/, '$1獎勵'], [/^(.+) unlocked$/, '已解鎖$1'], [/^Campaign cleared on (.+)$/, '已通關$1難度'],
   [/^Weapon: (.+)$/, '武器：$1'], [/^Starting talent: (.+)$/, '初始天賦：$1'], [/^Upgrade: (.+?) (\+\d+%?)$/, '強化：$1 $2'], [/^Chapter (\d+) \(preview\)$/, '第 $1 章（預覽）'],
   [/^(.+)'s place was released$/, '$1 的位置已釋出'], [/^They can rejoin with room code (\S+) within (\d+) min$/, '可在 $2 分鐘內用房間代碼 $1 重新加入'], [/^(.+) lost connection$/, '$1 連線中斷'], [/^(.+) rejoined the party$/, '$1 重新加入了隊伍'],
@@ -782,14 +787,37 @@ function earnsChapterTalent(item, chapter, policy = CHAPTER_TALENT.policy) {
   return typeof item === 'string' && item.startsWith('t:');
 }
 
-// Permanent stat upgrades (stack up to cap). Applied when a run starts.
+// Permanent stat upgrades, bought with profile-level points (decided 2026-12-03): each point adds `per`, at most `max`
+// points per attribute (cap = per x max). Applied when a run starts (the profile's `upgrades` holds the amounts).
 const UPGRADES = {
-  hp: { name: 'Max health', unit: '', cap: 60, f: (p, v) => { p.maxHp += v; p.hp += v; } },
-  dmg: { name: 'Damage', unit: '%', cap: 30, f: (p, v) => { p.dmgMul += v / 100; } },
-  spd: { name: 'Move speed', unit: '%', cap: 15, f: (p, v) => { p.spdMul += v / 100; } },
-  crit: { name: 'Critical chance', unit: '%', cap: 10, f: (p, v) => { p.crit += v / 100; } },
-  gold: { name: 'Starting gold', unit: '', cap: 100, f: (p, v) => { p.gold += v; } }
+  hp: { name: 'Max health', unit: '', per: 4, max: 15, cap: 60, f: (p, v) => { p.maxHp += v; p.hp += v; } },
+  dmg: { name: 'Damage', unit: '%', per: 2, max: 15, cap: 30, f: (p, v) => { p.dmgMul += v / 100; } },
+  spd: { name: 'Move speed', unit: '%', per: 1, max: 15, cap: 15, f: (p, v) => { p.spdMul += v / 100; } },
+  crit: { name: 'Critical chance', unit: '%', per: 1, max: 10, cap: 10, f: (p, v) => { p.crit += v / 100; } },
+  gold: { name: 'Starting gold', unit: '', per: 10, max: 10, cap: 100, f: (p, v) => { p.gold += v; } }
 };
+// Profile level (decided 2026-12-03): levels 1..50 from experience; every level is one point to put into UPGRADES
+// (level N = N points; 50 points in all, fewer than the 65 the attributes could take, so choices matter).
+// Experience comes from completed chapters (once per chapter claim): chapterXp x difficulty, x hiddenXp for Chapter 6.
+// Going from level L to L+1 takes xpBase + xpStep x (L - 1).
+const PROFILE_LEVEL = { max: 50, xpBase: 60, xpStep: 10, chapterXp: 100, diffXp: { normal: 1, nightmare: 1.5, hell: 2.5, inferno: 4 }, hiddenXp: 3, rewardXp: 60 };
+const xpToNext = L => PROFILE_LEVEL.xpBase + PROFILE_LEVEL.xpStep * (L - 1);
+const xpForLevel = L => { let t = 0; for (let i = 1; i < Math.min(L, PROFILE_LEVEL.max); i++) t += xpToNext(i); return t; }; // total xp to reach level L
+function levelOf(xp) {
+  let L = 1, x = Math.max(0, xp || 0);
+  while (L < PROFILE_LEVEL.max && x >= xpToNext(L)) { x -= xpToNext(L); L++; }
+  return { level: L, into: L < PROFILE_LEVEL.max ? x : 0, need: L < PROFILE_LEVEL.max ? xpToNext(L) : 0 };
+}
+const chapterXp = (chapter, diff) => chapter > 0 ? Math.round(PROFILE_LEVEL.chapterXp * (PROFILE_LEVEL.diffXp[diff] || 1) * (chapter > CHAPTERS ? PROFILE_LEVEL.hiddenXp : 1)) : 0;
+const pointsOf = prof => levelOf(prof.xp).level;
+const spentOf = prof => Object.values(prof.pts || {}).reduce((a, v) => a + v, 0);
+const freePoints = prof => Math.max(0, pointsOf(prof) - spentOf(prof));
+// The amounts the game applies, from the points.
+function syncUpgrades(prof) { prof.upgrades = {}; for (const k of Object.keys(UPGRADES)) if (prof.pts[k] > 0) prof.upgrades[k] = prof.pts[k] * UPGRADES[k].per; return prof; }
+// Never more points spent than the level gives (e.g. after merging two devices): take back from the last attributes.
+function fitPoints(prof) { const ks = Object.keys(UPGRADES).reverse(); while (spentOf(prof) > pointsOf(prof)) { const k = ks.find(k => prof.pts[k] > 0); if (!k) break; prof.pts[k]--; } return syncUpgrades(prof); }
+function spendPoint(prof, k) { if (!UPGRADES[k] || (prof.pts[k] || 0) >= UPGRADES[k].max || freePoints(prof) <= 0) return false; prof.pts[k] = (prof.pts[k] || 0) + 1; syncUpgrades(prof); return true; }
+function resetPoints(prof) { prof.pts = {}; syncUpgrades(prof); }
 // Hero weapons: one equipped per hero. Effects use the same player fields as boons.
 const WEAPONS = {
   thornmaul: { hero: 'bramble', rarity: 'purple', name: 'Thornmaul', desc: '+15% damage, -8% attack speed', f: p => { p.dmgMul += 0.15; p.asMul -= 0.08; } },
@@ -898,7 +926,7 @@ const heroId = h => RENAMED_HEROES[h] || h;
 const itemId = it => typeof it === 'string' && it.startsWith('c:') ? 'c:' + heroId(it.slice(2)) : it;
 function newProfile() {
   return { v: PROFILE_VERSION, id: 'p_' + randId(20), created: Date.now(), unlocked: ['normal'], cleared: {}, characters: ['bramble', 'wick', 'vesper'],
-    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {}, meow: 0 };
+    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {}, meow: 0, xp: 0, pts: {}, pv: 2 };
 }
 // Repairs anything missing or invalid, so an old or hand-edited save can't break the game.
 function sanitizeProfile(p) {
@@ -911,12 +939,18 @@ function sanitizeProfile(p) {
   out.characters = [...new Set(d.characters.concat(Array.isArray(p.characters) ? p.characters.map(heroId).filter(c => typeof HEROES === 'undefined' || HEROES[c]) : []))];
   out.weapons = [...new Set((Array.isArray(p.weapons) ? p.weapons : []).filter(w => WEAPONS[w]))];
   for (const [h0, w] of Object.entries(p.equipped || {})) { const h = heroId(h0); if (WEAPONS[w] && WEAPONS[w].hero === h && out.weapons.includes(w)) out.equipped[h] = w; }
-  for (const [k, v] of Object.entries(p.upgrades || {})) if (UPGRADES[k]) out.upgrades[k] = Math.max(0, Math.min(UPGRADES[k].cap, Number(v) || 0));
+  out.xp = Math.max(0, Math.min(1e7, Math.floor(Number(p.xp) || 0)));
+  if (p.pv === 2) { for (const [k, v] of Object.entries(p.pts || {})) if (UPGRADES[k]) out.pts[k] = Math.max(0, Math.min(UPGRADES[k].max, v | 0)); }
+  else { // older profiles: upgrade amounts become points; past campaign clears and those points become experience
+    for (const [k, v] of Object.entries(p.upgrades || {})) if (UPGRADES[k]) out.pts[k] = Math.max(0, Math.min(UPGRADES[k].max, Math.ceil((Number(v) || 0) / UPGRADES[k].per)));
+    const clears = ids.reduce((a, d) => a + (out.cleared[d] || 0) * CHAPTERS * chapterXp(1, d), 0);
+    out.xp = Math.max(out.xp, clears, xpForLevel(spentOf(out)));
+  }
   for (const [k, v] of Object.entries(p.talents || {})) if (typeof TALENTS === 'undefined' || TALENTS.some(t => t.id === k)) out.talents[k] = Math.max(0, Math.min(START_TALENT_CAP, v | 0));
   out.meow = Math.max(0, Math.min(99999, Number(p.meow) | 0)); // hidden boss defeats
   out.rewards = (Array.isArray(p.rewards) ? p.rewards : []).slice(-60).map(r => r && r.item && RENAMED_HEROES[String(r.item).slice(2)] ? { ...r, item: itemId(r.item) } : r);
   if (p.claims && typeof p.claims === 'object') for (const k of Object.keys(p.claims).slice(-500)) out.claims[k] = 1;
-  clearHeroes(out);
+  clearHeroes(out); fitPoints(out);
   return out;
 }
 function loadProfile(store) {
@@ -943,7 +977,7 @@ function mergeProfiles(local, remote) {
   out.weapons = [...new Set(out.weapons.concat(a.weapons))];
   for (const [k, v] of Object.entries(a.talents)) out.talents[k] = Math.max(out.talents[k] || 0, v);
   // the reward history only keeps 60 entries, so never end below what this device already had
-  for (const [k, v] of Object.entries(a.upgrades)) out.upgrades[k] = Math.max(out.upgrades[k] || 0, v);
+  out.xp = Math.max(out.xp || 0, a.xp || 0); for (const [k, v] of Object.entries(a.pts || {})) out.pts[k] = Math.max(out.pts[k] || 0, v); fitPoints(out);
   for (const [h, w] of Object.entries(a.equipped)) if (!out.equipped[h]) out.equipped[h] = w;
   out.created = Math.min(out.created, a.created); out.meow = Math.max(out.meow || 0, a.meow || 0);
   return sanitizeProfile(out);
@@ -957,9 +991,10 @@ function grantReward(prof, claim, rarity, item, meta = {}) {
     const [k, a, b] = item.split(':');
     if (k === 'w' && WEAPONS[a] && !prof.weapons.includes(a)) { prof.weapons.push(a); const h = WEAPONS[a].hero, cur = prof.equipped[h]; if (!cur || weaponTier(a) > weaponTier(cur)) prof.equipped[h] = a; } // an upgrade is equipped
     else if (k === 't') prof.talents[a] = Math.min(START_TALENT_CAP, (prof.talents[a] || 0) + 1);
-    else if (k === 'u' && UPGRADES[a]) prof.upgrades[a] = Math.min(UPGRADES[a].cap, (prof.upgrades[a] || 0) + Number(b));
+    else if (k === 'u' && UPGRADES[a]) prof.xp = (prof.xp || 0) + PROFILE_LEVEL.rewardXp; // upgrades are bought with level points now
     else if (k === 'c' && !prof.characters.includes(a)) prof.characters.push(a);
   }
+  prof.xp = (prof.xp || 0) + chapterXp(meta.chapter || 0, meta.diff || 'normal'); // experience for the completed chapter
   prof.rewards.push({ claim, rarity: rarity || null, item: item || null, chapter: meta.chapter || 0, diff: meta.diff || 'normal', t: Date.now() });
   if (prof.rewards.length > 60) prof.rewards.shift();
   return true;
@@ -1029,7 +1064,7 @@ function itemLabel(item) {
   if (k === 'c') return 'Character: ' + (typeof HEROES !== 'undefined' && HEROES[a] ? HEROES[a].name : a);
   return item;
 }
-if (typeof module !== 'undefined') module.exports = { WEAPON_TIERS, WEAPON_DROP, nextWeapon, rollWeaponDrop, weaponFor, recordMeow, mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
+if (typeof module !== 'undefined') module.exports = { PROFILE_LEVEL, xpToNext, xpForLevel, levelOf, chapterXp, pointsOf, spentOf, freePoints, spendPoint, resetPoints, fitPoints, WEAPON_TIERS, WEAPON_DROP, nextWeapon, rollWeaponDrop, weaponFor, recordMeow, mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
   checkOdds, rarityFor, rollRarity, rollReward, itemAvailable, newProfile, sanitizeProfile, loadProfile, saveProfile, grantReward, recordCampaignClear, highestUnlocked,
   loadoutOf, sanitizeLoadout, applyLoadout, exportProfile, importProfile, itemLabel, ODDS_TOTAL };
 </script>
@@ -3347,7 +3382,9 @@ function receiveReward(m) {
   if (typeof m.claim !== 'string' || !m.claim.endsWith(':' + PROFILE.id)) return;
   const valid = m.rarity === null || (RARITIES.includes(m.rarity) && typeof m.item === 'string' && (m.item === 'keepsake' || itemAvailable(m.item, { weapons: [], talents: {}, upgrades: {}, characters: [], chapter: 99 }) || /^u:/.test(m.item)));
   if (!valid) return;
+  const lv0 = pointsOf(PROFILE);
   if (grantReward(PROFILE, m.claim, m.rarity, m.rarity ? m.item : null, { chapter: m.ch, diff: m.diff })) {
+    const lv1 = pointsOf(PROFILE); if (lv1 > lv0) setTimeout(() => banner('Level up! Lv ' + lv1, (lv1 - lv0 === 1 ? '1 point' : (lv1 - lv0) + ' points') + ' to spend in Profile', 4, me && me.id), m.rarity ? 4600 : 600);
     if (m.rarity && /^w:/.test(m.item || '') && !CHAPTER_REWARDS.roll) banner('Weapon upgrade!', T(rarityName(m.rarity)) + ' · ' + T(WEAPONS[m.item.slice(2)] ? WEAPONS[m.item.slice(2)].name : m.item), 4.5, me && me.id);
     else if (m.rarity) banner(rarityName(m.rarity) + ' reward', itemLabel(m.item), 4, me && me.id);
   }
@@ -4234,7 +4271,7 @@ function showMenu(msg) {
     '<label class="fld"><span>' + L('Difficulty', '難度') + '</span>' + diffSelect('diffsel', d => PROFILE.unlocked.includes(d), true) + '</label>' +
     '<button id="solo" class="gold">' + L('Play solo', '單人遊玩') + '</button><button id="hostb" class="ghost">' + L('Host co-op', '建立房間') + '</button>' +
     '<span class="grp"><input id="code" maxlength="5" placeholder="' + L('Room code', '房間代碼') + '" autocomplete="off" value="' + esc(lastRoom()) + '"><button id="joinb" class="gold">' + L('Join', '加入') + '</button></span>' +
-    '<span class="vsep"></span><button id="profb" class="ghost">👤 ' + L('Profile', '個人檔案') + '</button></div>' +
+    '<span class="vsep"></span><button id="profb" class="ghost">👤 ' + L('Profile', '個人檔案') + ' · ' + L('Lv ', '等級 ') + pointsOf(PROFILE) + (freePoints(PROFILE) ? ' <span class="dot">' + freePoints(PROFILE) + '</span>' : '') + '</button></div>' +
     '<div id="msg">' + esc(T(msg) || '') + '</div>', false, 'scene');
   bindScene(() => { saveName(); showMenu(msg); }, () => { saveName(); showHome(); });
   $('swipehint').textContent = L('⇡ Swipe up to hide Safari’s bars', '⇡ 向上滑動即可隱藏 Safari 工具列');
@@ -4342,8 +4379,12 @@ function showProfile(extra) {
   L1 += '<section class="pcard"><div class="phead"><span class="ptl">📊 ' + L('Difficulties', '難度統計') + '</span></div><div class="tiles">' + DIFFICULTIES.map(d => { const on = P.unlocked.includes(d.id);
     return '<div class="tile' + (on ? '' : ' off') + '"><span class="ic">' + (on ? DICON[d.id] || '✦' : '🔒') + '</span><span>' + T(d.name) + (on ? ' ×' + (P.cleared[d.id] || 0) : '') + '</span></div>'; }).join('') + '</div>' +
     (P.meow ? '<div class="pbody small">🐾 ' + L('Meow Meow defeated ×' + P.meow, '擊敗喵喵 ×' + P.meow) + '</div>' : '') + '</section>';
-  L1 += '<section class="pcard"><div class="phead"><span class="ptl">✨ ' + L('Upgrades (permanent)', '強化（永久）') + '</span></div><div class="tiles">' + Object.keys(UPGRADES).map(k => { const v = P.upgrades[k] || 0;
-    return '<div class="tile' + (v ? '' : ' off') + '"><span class="ic">' + (UICON[k] || '✦') + '</span><span>' + T(UPGRADES[k].name) + '<br><b>+' + v + UPGRADES[k].unit + '</b></span></div>'; }).join('') + '</div>';
+  const lv = levelOf(P.xp), free = freePoints(P);
+  L1 += '<section class="pcard"><div class="phead"><span class="ptl">✨ ' + L('Upgrades (permanent)', '強化（永久）') + '</span><span class="chip lvl">' + L('Lv ', '等級 ') + lv.level + ' / ' + PROFILE_LEVEL.max + '</span>' +
+    '<span class="chip ' + (free ? 'ok' : 'off') + '" id="pfree">' + L('Points: ', '可用點數：') + free + '</span>' + (spentOf(P) ? '<button id="preset" class="ghost">' + L('Reset', '重設') + '</button>' : '') + '</div>' +
+    '<div class="xpbar"><span style="width:' + (lv.need ? Math.round(100 * lv.into / lv.need) : 100) + '%"></span></div><div class="pbody small">' + (lv.need ? L('Experience ' + lv.into + ' / ' + lv.need + ' to level ' + (lv.level + 1) + ' · earned by completing chapters (more on harder difficulties)', '經驗 ' + lv.into + ' / ' + lv.need + '，升至等級 ' + (lv.level + 1) + ' · 完成章節即可獲得（難度越高越多）') : L('Maximum level', '已達最高等級')) + '</div><div class="tiles">' +
+    Object.keys(UPGRADES).map(k => { const U = UPGRADES[k], n = P.pts[k] || 0, can = free > 0 && n < U.max;
+      return '<div class="tile' + (n ? '' : ' off') + '"><span class="ic">' + (UICON[k] || '✦') + '</span><span>' + T(U.name) + '<br><b>+' + n * U.per + U.unit + '</b> <i class="pn2">' + n + '/' + U.max + '</i></span>' + (can ? '<button class="plus" data-up="' + k + '" title="+' + U.per + U.unit + '">+</button>' : '') + '</div>'; }).join('') + '</div>';
   const tal = Object.keys(P.talents).filter(k => P.talents[k] > 0 && !(TALENTS.find(t => t.id === k) || {}).filler).map(k => T((TALENTS.find(t => t.id === k) || { name: k }).name));
   L1 += '<div class="pbody small">' + L('Starting talents: ', '初始天賦：') + (tal.join(' · ') || '<i>' + L('none yet', '尚無') + '</i>') + '</div></section>';
   const rec = P.rewards.slice(-8).reverse();
@@ -4360,6 +4401,8 @@ function showProfile(extra) {
     '<div class="pgrid"><div class="pcol">' + L1 + '</div><div class="pcol">' + R1 + '</div></div>', false, 'scene');
   bindScene(() => showProfile(extra), () => showHome()); bindCloud();
   overlay.querySelectorAll('.wrow canvas[data-p]').forEach(cn => drawHero(cn.getContext('2d'), cn.dataset.p, 20, 29, -0.5, 0, { scale: 0.85, ghost: !unlocked(cn.dataset.p) }));
+  overlay.querySelectorAll('.plus').forEach(b => b.onclick = () => { if (spendPoint(PROFILE, b.dataset.up)) { saveMe(); showProfile(extra); } });
+  if ($('preset')) $('preset').onclick = () => { resetPoints(PROFILE); saveMe(); showProfile(extra); };
   document.querySelectorAll('.wsel').forEach(s => s.onchange = () => { const hero = s.dataset.hero; if (s.value) PROFILE.equipped[hero] = s.value; else delete PROFILE.equipped[hero]; saveMe(); });
   $('pback').onclick = () => showMenu();
   $('pexp').onclick = () => { showProfile('<textarea id="pcode" readonly rows="3" class="pcode">' + exportProfile(PROFILE) + '</textarea>'); const t = $('pcode'); t.focus(); t.select(); };
