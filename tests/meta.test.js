@@ -65,7 +65,7 @@ const st2 = store(); M.saveProfile(st2, q); ok(JSON.stringify(M.loadProfile(st2)
 // --- tampered saves and loadouts are repaired / capped
 const bad = M.sanitizeProfile({ id: 'p_abcdefgh12', unlocked: ['inferno'], upgrades: { dmg: 9999, hp: -5, bogus: 3 }, weapons: ['nope', 'mothfang'], equipped: { bramble: 'mothfang' }, talents: { keen: 7, fake: 1 } });
 ok(JSON.stringify(bad.unlocked) === '["normal","inferno"]', 'unlock list keeps only known ids, Normal always first');
-ok(bad.upgrades.dmg === 30 && bad.upgrades.hp === 0 && !('bogus' in bad.upgrades) && bad.weapons.join() === 'mothfang' && !bad.equipped.bramble && bad.talents.keen === 1 && !('fake' in bad.talents), 'caps and validation ' + JSON.stringify(bad));
+ok(bad.upgrades.dmg === 30 && !bad.upgrades.hp && !('bogus' in bad.upgrades) && bad.weapons.join() === 'mothfang' && !bad.equipped.bramble && bad.talents.keen === 1 && !('fake' in bad.talents), 'caps and validation ' + JSON.stringify(bad));
 const lo = M.sanitizeLoadout({ pid: 'p_abcdefgh12', weapon: 'thornmaul', weapons: [], upgrades: { dmg: 500 } }, 'bramble');
 ok(lo.weapon === null && lo.upgrades.dmg === 30, 'loadout: unowned weapon dropped, upgrades capped');
 // --- backup codes round-trip
@@ -89,18 +89,18 @@ ok(M.sanitizeProfile({ ...hp }).characters.includes('rowan'), 'unlocked hero sur
   M.recordCampaignClear(B, 'normal', 'runB');
   const m = M.mergeProfiles(A, B);
   ok(m.id === B.id, 'merge keeps the id of the online copy');
-  ok(m.upgrades.hp === 8, 'upgrades earned on two devices both count (' + m.upgrades.hp + ')');
+  ok(m.xp === 520, 'experience earned on two devices both counts (' + m.xp + ')'); // 2 x (100 chapter + 60 old upgrade reward) each
   ok(m.characters.includes('rowan') && m.weapons.includes('thornmaul') && m.unlocked.includes('nightmare') && m.cleared.normal === 1, 'characters, weapons, difficulties and clears combine');
   ok(m.rewards.length === 4 && ['ra:1:' + A.id, 'ra:2:' + A.id, 'rb:1:' + B.id, 'rb:2:' + B.id].every(c => m.claims[c]), 'reward history and claims combine');
   const again = M.mergeProfiles(m, m);
-  ok(again.upgrades.hp === 8 && again.rewards.length === 4, 'merging an already merged profile changes nothing (no double counting)');
+  ok(again.xp === 520 && again.rewards.length === 4, 'merging an already merged profile changes nothing (no double counting)');
   const m2 = M.mergeProfiles(A, m);
-  ok(m2.upgrades.hp === 8 && m2.characters.includes('rowan'), 'syncing the first device again adds nothing twice');
+  ok(m2.xp === 520 && m2.characters.includes('rowan'), 'syncing the first device again adds nothing twice');
   ok(M.mergeProfiles(A, null).id === A.id && M.mergeProfiles(A, { junk: 1 }).id === A.id, 'no or unreadable online copy: keep the profile on this device');
-  const capped = M.newProfile(); capped.upgrades.hp = 60; const c2 = M.newProfile(); M.grantReward(c2, 'x:1:' + c2.id, 'red', 'u:hp:20', { chapter: 1 });
-  ok(M.mergeProfiles(c2, capped).upgrades.hp === 60, 'merged upgrades stay within their cap');
-  const old = M.newProfile(); old.upgrades.dmg = 10; // earned long ago, no longer in the 60-entry history
-  ok(M.mergeProfiles(old, M.newProfile()).upgrades.dmg === 10, 'upgrades older than the reward history are not lost');
+  const p1 = M.newProfile(), p2 = { ...M.newProfile(), id: p1.id }; p1.xp = p2.xp = M.xpForLevel(5); p1.pts = { hp: 5 }; p2.pts = { dmg: 5 };
+  const mp = M.mergeProfiles(p1, p2); ok(M.spentOf(mp) <= M.pointsOf(mp) && mp.upgrades.hp === mp.pts.hp * 4, 'points spent differently on two devices: never more than the level gives (' + JSON.stringify(mp.pts) + ')');
+  const old = M.newProfile(); old.xp = M.xpForLevel(12); old.pts = { dmg: 5 }; // earned long ago, no longer in the 60-entry history
+  ok(M.mergeProfiles(old, M.newProfile()).pts.dmg === 5 && M.mergeProfiles(old, M.newProfile()).xp === old.xp, 'points and experience older than the reward history are not lost');
 }
 // --- chapter talents: when a pick is earned (policy is an unresolved design decision; default must not add a reward)
 ok(M.CHAPTER_TALENT.policy === 'every' && M.CHAPTER_TALENT.cards === 3, 'a pick of 3 cards after every chapter');
@@ -132,4 +132,19 @@ ok(M.earnsChapterTalent('u:hp:4', 3, 'every') && !M.earnsChapterTalent('t:keen',
   const q = M.newProfile(); M.grantReward(q, 'r:1:' + q.id, 'purple', 'w:barkhide', { chapter: 1 }); M.grantReward(q, 'r:2:' + q.id, 'orange', 'w:ancientoak', { chapter: 2 }); M.grantReward(q, 'r:3:' + q.id, 'yellow', 'w:thornguard', { chapter: 3 });
   ok(q.equipped.rowan === 'ancientoak' && q.weapons.length === 3, 'a higher-tier weapon is equipped automatically, a lower one is not');
   const before = M.sanitizeProfile({ ...q }); ok(before.equipped.rowan === 'ancientoak' && before.weapons.includes('kaleidoscope') === false, 'saved weapons survive sanitize'); }
+// --- profile level: 1..50 from experience, one point per level, points buy upgrades within each attribute's max
+{ ok(M.levelOf(0).level === 1 && M.levelOf(59).level === 1 && M.levelOf(60).level === 2 && M.levelOf(M.xpForLevel(50)).level === 50 && M.levelOf(1e9).level === 50 && M.levelOf(1e9).need === 0, 'levels 1-50 (60 xp to level 2, +10 per level after, capped at 50)');
+  ok(M.xpForLevel(50) === 14700, 'level 50 takes 14,700 experience');
+  ok(M.chapterXp(1, 'normal') === 100 && M.chapterXp(3, 'inferno') === 400 && M.chapterXp(6, 'inferno') === 1200 && M.chapterXp(0, 'normal') === 0, 'experience per chapter: 100 x difficulty (Inferno 4x), Chapter 6 x3');
+  const q = M.newProfile(); ok(M.pointsOf(q) === 1 && M.freePoints(q) === 1, 'a new profile is level 1 with 1 point');
+  ok(M.spendPoint(q, 'crit') && q.upgrades.crit === 1 && !M.spendPoint(q, 'hp'), 'spending a point adds the attribute; no points left, no spending');
+  q.xp = M.xpForLevel(50); for (let i = 0; i < 30; i++) M.spendPoint(q, 'hp'); ok(q.pts.hp === 15 && q.upgrades.hp === 60, 'each attribute has its own maximum (Max health 15 points = +60)');
+  for (const k of ['dmg', 'spd', 'crit', 'gold']) for (let i = 0; i < 30; i++) M.spendPoint(q, k);
+  ok(M.spentOf(q) === 50 && M.freePoints(q) === 0, 'level 50: 50 points in all, fewer than the attributes could take (' + JSON.stringify(q.pts) + ')');
+  M.resetPoints(q); ok(M.spentOf(q) === 0 && M.freePoints(q) === 50 && Object.keys(q.upgrades).length === 0, 'reset gives every point back');
+  const g = M.newProfile(), n = M.spentOf(g); M.grantReward(g, 'r1:2:' + g.id, null, null, { chapter: 2, diff: 'hell' }); ok(g.xp === 250 && n === 0, 'a completed chapter gives experience once per claim');
+  ok(!M.grantReward(g, 'r1:2:' + g.id, null, null, { chapter: 2, diff: 'hell' }) && g.xp === 250, 'the same claim never gives experience twice');
+  const legacy = M.sanitizeProfile({ id: 'p_legacy12345', upgrades: { hp: 20, dmg: 10, crit: 3 }, cleared: { normal: 1 }, unlocked: ['normal', 'nightmare'] });
+  ok(legacy.pts.hp === 5 && legacy.pts.dmg === 5 && legacy.pts.crit === 3 && legacy.upgrades.hp === 20 && legacy.upgrades.dmg === 10 && M.spentOf(legacy) <= M.pointsOf(legacy), 'older profiles: upgrades become points and keep their value');
+  ok(legacy.xp >= 500 && M.pointsOf(legacy) >= 13, 'older profiles: past clears and upgrades count as experience (level ' + M.pointsOf(legacy) + ')'); }
 console.log((fails ? 'FAILED ' + fails : 'all passed') + ' (' + n + ' checks)'); process.exit(fails ? 1 : 0);

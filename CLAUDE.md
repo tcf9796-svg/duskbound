@@ -54,6 +54,7 @@ node tests/e2e/home.test.js
 node tests/e2e/voicehud.test.js
 node tests/e2e/weapons.test.js
 node tests/e2e/damage.test.js
+node tests/e2e/levels.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -122,6 +123,12 @@ page by republishing `dist/artifact.html` to the URL above.
   player portrait, hero, level, slain, damage this chapter (share bar + % in co-op), this run, drop / talent pick; party
   total row in co-op; chapter talents as the card footer; host counts it (`dealt()`: hits without overkill, poison to whoever applied it), sends it in
   snapshots (`dmc` / `dmr`); `nextChapter` resets the chapter count.
+- Permanent upgrades = profile level (decided 2026-12-03, `PROFILE_LEVEL` in `meta.js`): level 1–50 from experience
+  (completed chapters, once per chapter claim: 100 × difficulty Normal 1 / Nightmare 1.5 / Hell 2.5 / Inferno 4, Chapter 6
+  ×3; level L→L+1 costs 60 + 10(L−1), 14,700 to 50). Level N = N points, spent on the Profile screen (+ per attribute,
+  `UPGRADES[k].per` each, at most `max` points; Reset is free). `prof.pts` is the truth, `prof.upgrades` the derived
+  amounts (loadouts unchanged). Older profiles: upgrade amounts became points, past clears became experience. Merge:
+  experience replays with rewards (higher kept), points take the higher per attribute, then `fitPoints`.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

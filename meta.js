@@ -46,14 +46,37 @@ function earnsChapterTalent(item, chapter, policy = CHAPTER_TALENT.policy) {
   return typeof item === 'string' && item.startsWith('t:');
 }
 
-// Permanent stat upgrades (stack up to cap). Applied when a run starts.
+// Permanent stat upgrades, bought with profile-level points (decided 2026-12-03): each point adds `per`, at most `max`
+// points per attribute (cap = per x max). Applied when a run starts (the profile's `upgrades` holds the amounts).
 const UPGRADES = {
-  hp: { name: 'Max health', unit: '', cap: 60, f: (p, v) => { p.maxHp += v; p.hp += v; } },
-  dmg: { name: 'Damage', unit: '%', cap: 30, f: (p, v) => { p.dmgMul += v / 100; } },
-  spd: { name: 'Move speed', unit: '%', cap: 15, f: (p, v) => { p.spdMul += v / 100; } },
-  crit: { name: 'Critical chance', unit: '%', cap: 10, f: (p, v) => { p.crit += v / 100; } },
-  gold: { name: 'Starting gold', unit: '', cap: 100, f: (p, v) => { p.gold += v; } }
+  hp: { name: 'Max health', unit: '', per: 4, max: 15, cap: 60, f: (p, v) => { p.maxHp += v; p.hp += v; } },
+  dmg: { name: 'Damage', unit: '%', per: 2, max: 15, cap: 30, f: (p, v) => { p.dmgMul += v / 100; } },
+  spd: { name: 'Move speed', unit: '%', per: 1, max: 15, cap: 15, f: (p, v) => { p.spdMul += v / 100; } },
+  crit: { name: 'Critical chance', unit: '%', per: 1, max: 10, cap: 10, f: (p, v) => { p.crit += v / 100; } },
+  gold: { name: 'Starting gold', unit: '', per: 10, max: 10, cap: 100, f: (p, v) => { p.gold += v; } }
 };
+// Profile level (decided 2026-12-03): levels 1..50 from experience; every level is one point to put into UPGRADES
+// (level N = N points; 50 points in all, fewer than the 65 the attributes could take, so choices matter).
+// Experience comes from completed chapters (once per chapter claim): chapterXp x difficulty, x hiddenXp for Chapter 6.
+// Going from level L to L+1 takes xpBase + xpStep x (L - 1).
+const PROFILE_LEVEL = { max: 50, xpBase: 60, xpStep: 10, chapterXp: 100, diffXp: { normal: 1, nightmare: 1.5, hell: 2.5, inferno: 4 }, hiddenXp: 3, rewardXp: 60 };
+const xpToNext = L => PROFILE_LEVEL.xpBase + PROFILE_LEVEL.xpStep * (L - 1);
+const xpForLevel = L => { let t = 0; for (let i = 1; i < Math.min(L, PROFILE_LEVEL.max); i++) t += xpToNext(i); return t; }; // total xp to reach level L
+function levelOf(xp) {
+  let L = 1, x = Math.max(0, xp || 0);
+  while (L < PROFILE_LEVEL.max && x >= xpToNext(L)) { x -= xpToNext(L); L++; }
+  return { level: L, into: L < PROFILE_LEVEL.max ? x : 0, need: L < PROFILE_LEVEL.max ? xpToNext(L) : 0 };
+}
+const chapterXp = (chapter, diff) => chapter > 0 ? Math.round(PROFILE_LEVEL.chapterXp * (PROFILE_LEVEL.diffXp[diff] || 1) * (chapter > CHAPTERS ? PROFILE_LEVEL.hiddenXp : 1)) : 0;
+const pointsOf = prof => levelOf(prof.xp).level;
+const spentOf = prof => Object.values(prof.pts || {}).reduce((a, v) => a + v, 0);
+const freePoints = prof => Math.max(0, pointsOf(prof) - spentOf(prof));
+// The amounts the game applies, from the points.
+function syncUpgrades(prof) { prof.upgrades = {}; for (const k of Object.keys(UPGRADES)) if (prof.pts[k] > 0) prof.upgrades[k] = prof.pts[k] * UPGRADES[k].per; return prof; }
+// Never more points spent than the level gives (e.g. after merging two devices): take back from the last attributes.
+function fitPoints(prof) { const ks = Object.keys(UPGRADES).reverse(); while (spentOf(prof) > pointsOf(prof)) { const k = ks.find(k => prof.pts[k] > 0); if (!k) break; prof.pts[k]--; } return syncUpgrades(prof); }
+function spendPoint(prof, k) { if (!UPGRADES[k] || (prof.pts[k] || 0) >= UPGRADES[k].max || freePoints(prof) <= 0) return false; prof.pts[k] = (prof.pts[k] || 0) + 1; syncUpgrades(prof); return true; }
+function resetPoints(prof) { prof.pts = {}; syncUpgrades(prof); }
 // Hero weapons: one equipped per hero. Effects use the same player fields as boons.
 const WEAPONS = {
   thornmaul: { hero: 'bramble', rarity: 'purple', name: 'Thornmaul', desc: '+15% damage, -8% attack speed', f: p => { p.dmgMul += 0.15; p.asMul -= 0.08; } },
@@ -162,7 +185,7 @@ const heroId = h => RENAMED_HEROES[h] || h;
 const itemId = it => typeof it === 'string' && it.startsWith('c:') ? 'c:' + heroId(it.slice(2)) : it;
 function newProfile() {
   return { v: PROFILE_VERSION, id: 'p_' + randId(20), created: Date.now(), unlocked: ['normal'], cleared: {}, characters: ['bramble', 'wick', 'vesper'],
-    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {}, meow: 0 };
+    weapons: [], equipped: {}, upgrades: {}, talents: {}, rewards: [], claims: {}, meow: 0, xp: 0, pts: {}, pv: 2 };
 }
 // Repairs anything missing or invalid, so an old or hand-edited save can't break the game.
 function sanitizeProfile(p) {
@@ -175,12 +198,18 @@ function sanitizeProfile(p) {
   out.characters = [...new Set(d.characters.concat(Array.isArray(p.characters) ? p.characters.map(heroId).filter(c => typeof HEROES === 'undefined' || HEROES[c]) : []))];
   out.weapons = [...new Set((Array.isArray(p.weapons) ? p.weapons : []).filter(w => WEAPONS[w]))];
   for (const [h0, w] of Object.entries(p.equipped || {})) { const h = heroId(h0); if (WEAPONS[w] && WEAPONS[w].hero === h && out.weapons.includes(w)) out.equipped[h] = w; }
-  for (const [k, v] of Object.entries(p.upgrades || {})) if (UPGRADES[k]) out.upgrades[k] = Math.max(0, Math.min(UPGRADES[k].cap, Number(v) || 0));
+  out.xp = Math.max(0, Math.min(1e7, Math.floor(Number(p.xp) || 0)));
+  if (p.pv === 2) { for (const [k, v] of Object.entries(p.pts || {})) if (UPGRADES[k]) out.pts[k] = Math.max(0, Math.min(UPGRADES[k].max, v | 0)); }
+  else { // older profiles: upgrade amounts become points; past campaign clears and those points become experience
+    for (const [k, v] of Object.entries(p.upgrades || {})) if (UPGRADES[k]) out.pts[k] = Math.max(0, Math.min(UPGRADES[k].max, Math.ceil((Number(v) || 0) / UPGRADES[k].per)));
+    const clears = ids.reduce((a, d) => a + (out.cleared[d] || 0) * CHAPTERS * chapterXp(1, d), 0);
+    out.xp = Math.max(out.xp, clears, xpForLevel(spentOf(out)));
+  }
   for (const [k, v] of Object.entries(p.talents || {})) if (typeof TALENTS === 'undefined' || TALENTS.some(t => t.id === k)) out.talents[k] = Math.max(0, Math.min(START_TALENT_CAP, v | 0));
   out.meow = Math.max(0, Math.min(99999, Number(p.meow) | 0)); // hidden boss defeats
   out.rewards = (Array.isArray(p.rewards) ? p.rewards : []).slice(-60).map(r => r && r.item && RENAMED_HEROES[String(r.item).slice(2)] ? { ...r, item: itemId(r.item) } : r);
   if (p.claims && typeof p.claims === 'object') for (const k of Object.keys(p.claims).slice(-500)) out.claims[k] = 1;
-  clearHeroes(out);
+  clearHeroes(out); fitPoints(out);
   return out;
 }
 function loadProfile(store) {
@@ -207,7 +236,7 @@ function mergeProfiles(local, remote) {
   out.weapons = [...new Set(out.weapons.concat(a.weapons))];
   for (const [k, v] of Object.entries(a.talents)) out.talents[k] = Math.max(out.talents[k] || 0, v);
   // the reward history only keeps 60 entries, so never end below what this device already had
-  for (const [k, v] of Object.entries(a.upgrades)) out.upgrades[k] = Math.max(out.upgrades[k] || 0, v);
+  out.xp = Math.max(out.xp || 0, a.xp || 0); for (const [k, v] of Object.entries(a.pts || {})) out.pts[k] = Math.max(out.pts[k] || 0, v); fitPoints(out);
   for (const [h, w] of Object.entries(a.equipped)) if (!out.equipped[h]) out.equipped[h] = w;
   out.created = Math.min(out.created, a.created); out.meow = Math.max(out.meow || 0, a.meow || 0);
   return sanitizeProfile(out);
@@ -221,9 +250,10 @@ function grantReward(prof, claim, rarity, item, meta = {}) {
     const [k, a, b] = item.split(':');
     if (k === 'w' && WEAPONS[a] && !prof.weapons.includes(a)) { prof.weapons.push(a); const h = WEAPONS[a].hero, cur = prof.equipped[h]; if (!cur || weaponTier(a) > weaponTier(cur)) prof.equipped[h] = a; } // an upgrade is equipped
     else if (k === 't') prof.talents[a] = Math.min(START_TALENT_CAP, (prof.talents[a] || 0) + 1);
-    else if (k === 'u' && UPGRADES[a]) prof.upgrades[a] = Math.min(UPGRADES[a].cap, (prof.upgrades[a] || 0) + Number(b));
+    else if (k === 'u' && UPGRADES[a]) prof.xp = (prof.xp || 0) + PROFILE_LEVEL.rewardXp; // upgrades are bought with level points now
     else if (k === 'c' && !prof.characters.includes(a)) prof.characters.push(a);
   }
+  prof.xp = (prof.xp || 0) + chapterXp(meta.chapter || 0, meta.diff || 'normal'); // experience for the completed chapter
   prof.rewards.push({ claim, rarity: rarity || null, item: item || null, chapter: meta.chapter || 0, diff: meta.diff || 'normal', t: Date.now() });
   if (prof.rewards.length > 60) prof.rewards.shift();
   return true;
@@ -293,6 +323,6 @@ function itemLabel(item) {
   if (k === 'c') return 'Character: ' + (typeof HEROES !== 'undefined' && HEROES[a] ? HEROES[a].name : a);
   return item;
 }
-if (typeof module !== 'undefined') module.exports = { WEAPON_TIERS, WEAPON_DROP, nextWeapon, rollWeaponDrop, weaponFor, recordMeow, mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
+if (typeof module !== 'undefined') module.exports = { PROFILE_LEVEL, xpToNext, xpForLevel, levelOf, chapterXp, pointsOf, spentOf, freePoints, spendPoint, resetPoints, fitPoints, WEAPON_TIERS, WEAPON_DROP, nextWeapon, rollWeaponDrop, weaponFor, recordMeow, mergeProfiles, CHAPTER_TALENT, CHAPTER_REWARDS, CLEAR_HEROES, clearHeroOf, clearHeroes, earnsChapterTalent, CHAPTERS, DIFFICULTIES, PARTY_SCALE, REWARD_ODDS, REWARD_POOLS, REWARD_FALLBACK, RARITIES, UPGRADES, WEAPONS, START_TALENT_CAP,
   checkOdds, rarityFor, rollRarity, rollReward, itemAvailable, newProfile, sanitizeProfile, loadProfile, saveProfile, grantReward, recordCampaignClear, highestUnlocked,
   loadoutOf, sanitizeLoadout, applyLoadout, exportProfile, importProfile, itemLabel, ODDS_TOTAL };
