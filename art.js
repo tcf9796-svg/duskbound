@@ -128,16 +128,93 @@ function drawEnemy(e) {
     for (let i = 0; i < 5; i++) { const q = i * TAU / 5 + 0.4, bx = e.x + Math.cos(q) * r * 0.9, by = e.y + r * 0.6 + Math.sin(q) * r * 0.35; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + Math.cos(q) * 6, by - r * 0.6, e.x + Math.cos(q) * r * 0.4, e.y - r * 0.2); ctx.stroke(); }
   }
 }
-function drawObs(o) {
-  const c = ctx, T = world.pal.tree;
-  if (o.tree) {
-    ell(c, o.x, o.y + 6, o.r * 0.8, o.r * 0.3, 'rgba(0,0,0,.28)'); c.fillStyle = '#3d2c1e'; c.fillRect(o.x - 6, o.y - o.r * 0.7, 12, o.r * 0.7 + 6);
-    const sw = Math.sin(game.t * 0.8 + o.v) * 2;
-    circ(c, o.x - o.r * 0.35 + sw, o.y - o.r * 0.75, o.r * 0.62, T[0]); circ(c, o.x + o.r * 0.38 + sw, o.y - o.r * 0.8, o.r * 0.58, T[1]); circ(c, o.x + sw * 1.3, o.y - o.r * 1.2, o.r * 0.66, T[(o.tone + 1) % 3]); circ(c, o.x - o.r * 0.15 + sw * 1.3, o.y - o.r * 1.35, o.r * 0.3, T[2]);
-  } else {
-    ell(c, o.x, o.y + o.r * 0.5, o.r * 1.05, o.r * 0.45, 'rgba(0,0,0,.28)'); ell(c, o.x, o.y, o.r, o.r * 0.85, world.pal.rock, o.v);
-    c.globalAlpha = 0.25; ell(c, o.x - o.r * 0.25, o.y - o.r * 0.3, o.r * 0.5, o.r * 0.35, '#fff', o.v); c.globalAlpha = 1;
+// ---------- chapter biomes (theme from world.pal: forest / water / earth / storm / fire / moon) ----------
+// Extra ground details painted into the repeating 256 px ground tile.
+function groundTheme(g, p) {
+  const R = (a, b) => a + Math.random() * (b - a), th = p.theme;
+  if (th === 'water') { // puddles with ripples, lily pads
+    for (let i = 0; i < 7; i++) { const x = R(0, 256), y = R(0, 256), rx = R(14, 34); g.fillStyle = 'rgba(90,170,200,.22)'; g.beginPath(); g.ellipse(x, y, rx, rx * 0.55, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(190,235,255,.25)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, rx * 0.6, rx * 0.32, 0, 0, TAU); g.stroke(); }
+    for (let i = 0; i < 6; i++) { const x = R(0, 256), y = R(0, 256), r = R(4, 7); g.fillStyle = '#3f8a5a'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, 0.4, TAU - 0.1); g.fill(); }
+  } else if (th === 'earth') { // sand ripples, cracks, pebbles
+    g.strokeStyle = 'rgba(255,230,180,.16)'; g.lineWidth = 2; for (let i = 0; i < 10; i++) { const y = R(0, 256), x = R(0, 200); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 25, y - 6, x + 55, y); g.stroke(); }
+    g.strokeStyle = 'rgba(60,40,20,.45)'; g.lineWidth = 1.3; for (let i = 0; i < 4; i++) { let x = R(0, 256), y = R(0, 256); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += R(-16, 16); y += R(6, 16); g.lineTo(x, y); } g.stroke(); }
+    for (let i = 0; i < 18; i++) { g.fillStyle = Math.random() < 0.5 ? '#6e5634' : '#b39466'; g.beginPath(); g.arc(R(0, 256), R(0, 256), R(1.5, 3.5), 0, TAU); g.fill(); }
+  } else if (th === 'storm') { // cracked slate slabs, faint violet veins
+    g.strokeStyle = 'rgba(15,16,28,.5)'; g.lineWidth = 1.5; for (let x = 0; x < 256; x += 64) for (let y = 0; y < 256; y += 48) { g.strokeRect(x + R(-3, 3) + (y / 48 % 2) * 32, y + R(-3, 3), 62, 46); }
+    g.strokeStyle = 'rgba(170,140,255,.35)'; g.lineWidth = 1; for (let i = 0; i < 4; i++) { let x = R(0, 256), y = R(0, 256); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += R(-18, 18); y += R(8, 18); g.lineTo(x, y); } g.stroke(); }
+  } else if (th === 'fire') { // glowing lava cracks, ash
+    for (let i = 0; i < 6; i++) { let x = R(0, 256), y = R(0, 256); const pts = [[x, y]]; for (let k = 0; k < 5; k++) { x += R(-20, 20); y += R(6, 20); pts.push([x, y]); }
+      for (const [w, col] of [[6, 'rgba(255,80,20,.18)'], [3, 'rgba(255,120,40,.55)'], [1.2, 'rgba(255,220,120,.9)']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); pts.forEach(([a, b], n) => n ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); } }
+    for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(120,110,110,.25)'; g.fillRect(R(0, 256), R(0, 256), 2, 2); }
+  } else if (th === 'moon') { // pale moonflowers and glints
+    for (let i = 0; i < 10; i++) { const x = R(0, 256), y = R(0, 256); g.fillStyle = 'rgba(220,225,255,.55)'; for (let k = 0; k < 5; k++) { const a = k * TAU / 5; g.beginPath(); g.arc(x + Math.cos(a) * 2.5, y + Math.sin(a) * 2.5, 1.8, 0, TAU); g.fill(); } g.fillStyle = '#f3e7a0'; g.beginPath(); g.arc(x, y, 1.2, 0, TAU); g.fill(); }
   }
+}
+function drawObs(o) {
+  const c = ctx, T = world.pal.tree, th = world.pal.theme || 'forest', t = game.t;
+  if (o.tree) {
+    const sw = Math.sin(t * 0.8 + o.v) * 2;
+    if (th === 'water') { // willow over a pool: drooping fronds and arching roots
+      ell(c, o.x, o.y + 6, o.r * 0.95, o.r * 0.34, 'rgba(90,170,200,.25)'); c.strokeStyle = '#3a2c24'; c.lineWidth = 4; c.beginPath(); c.moveTo(o.x - 12, o.y + 6); c.quadraticCurveTo(o.x - 6, o.y - 8, o.x, o.y - 4); c.moveTo(o.x + 12, o.y + 6); c.quadraticCurveTo(o.x + 6, o.y - 8, o.x, o.y - 4); c.stroke();
+      c.fillStyle = '#3d2c1e'; c.fillRect(o.x - 5, o.y - o.r * 0.9, 10, o.r * 0.9); circ(c, o.x + sw, o.y - o.r * 1.05, o.r * 0.6, T[o.tone % 3]);
+      c.strokeStyle = T[(o.tone + 1) % 3]; c.lineWidth = 3; for (let k = -3; k <= 3; k++) { const x = o.x + k * o.r * 0.16 + sw; c.beginPath(); c.moveTo(x, o.y - o.r * 1.2); c.quadraticCurveTo(x + k * 3, o.y - o.r * 0.6, x + k * 2 + Math.sin(t * 1.5 + k + o.v) * 2, o.y - o.r * 0.15); c.stroke(); }
+    } else if (th === 'earth') { // saguaro cactus
+      ell(c, o.x, o.y + 6, o.r * 0.6, o.r * 0.22, 'rgba(0,0,0,.25)'); const h = o.r * 1.6, col = T[o.tone % 3];
+      c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = o.r * 0.42; c.beginPath(); c.moveTo(o.x, o.y + 4); c.lineTo(o.x, o.y - h); c.stroke();
+      c.lineWidth = o.r * 0.28; c.beginPath(); c.moveTo(o.x, o.y - h * 0.45); c.lineTo(o.x - o.r * 0.55, o.y - h * 0.45); c.lineTo(o.x - o.r * 0.55, o.y - h * 0.8); c.moveTo(o.x, o.y - h * 0.6); c.lineTo(o.x + o.r * 0.55, o.y - h * 0.6); c.lineTo(o.x + o.r * 0.55, o.y - h * 0.95); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; c.beginPath(); c.moveTo(o.x - 3, o.y); c.lineTo(o.x - 3, o.y - h); c.stroke(); c.lineCap = 'butt';
+    } else if (th === 'storm') { // lightning crystal cluster
+      ell(c, o.x, o.y + 6, o.r * 0.75, o.r * 0.26, 'rgba(0,0,0,.3)'); const glow = 0.55 + 0.25 * Math.sin(t * 3 + o.v * 3);
+      for (const [dx, h, w, k] of [[-o.r * 0.35, o.r * 1.1, o.r * 0.32, 0], [o.r * 0.3, o.r * 0.9, o.r * 0.3, 1], [0, o.r * 1.6, o.r * 0.4, 2]]) {
+        c.fillStyle = T[k]; c.beginPath(); c.moveTo(o.x + dx - w, o.y + 4); c.lineTo(o.x + dx - w * 0.6, o.y - h * 0.8); c.lineTo(o.x + dx, o.y - h); c.lineTo(o.x + dx + w * 0.6, o.y - h * 0.8); c.lineTo(o.x + dx + w, o.y + 4); c.fill();
+        c.fillStyle = 'rgba(255,255,255,' + 0.3 * glow + ')'; c.beginPath(); c.moveTo(o.x + dx - w * 0.2, o.y); c.lineTo(o.x + dx, o.y - h * 0.9); c.lineTo(o.x + dx + w * 0.15, o.y); c.fill(); }
+      c.globalAlpha = 0.25 * glow; circ(c, o.x, o.y - o.r * 0.8, o.r * 1.1, '#b8a6ff'); c.globalAlpha = 1;
+    } else if (th === 'fire') { // charred tree with smouldering tips
+      ell(c, o.x, o.y + 6, o.r * 0.7, o.r * 0.26, 'rgba(0,0,0,.35)'); c.strokeStyle = T[o.tone % 3]; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(o.x, o.y + 4); c.lineTo(o.x + sw * 0.3, o.y - o.r * 1.3); c.stroke();
+      c.lineWidth = 4; const tips = [[-o.r * 0.7, -o.r * 1.5], [o.r * 0.65, -o.r * 1.35], [-o.r * 0.3, -o.r * 1.8], [o.r * 0.25, -o.r * 1.75]];
+      c.beginPath(); for (const [dx, dy] of tips) { c.moveTo(o.x, o.y - o.r * 0.9); c.lineTo(o.x + dx, o.y + dy); } c.stroke(); c.lineCap = 'butt';
+      for (const [dx, dy] of tips) { c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6 + dx); circ(c, o.x + dx, o.y + dy, 2.5, '#ff8a3a'); } c.globalAlpha = 1;
+    } else { // forest (and moon: silver trees that glow faintly)
+      ell(c, o.x, o.y + 6, o.r * 0.8, o.r * 0.3, 'rgba(0,0,0,.28)'); c.fillStyle = th === 'moon' ? '#4a4660' : '#3d2c1e'; c.fillRect(o.x - 6, o.y - o.r * 0.7, 12, o.r * 0.7 + 6);
+      if (th === 'moon') { c.globalAlpha = 0.18 + 0.08 * Math.sin(t * 2 + o.v); circ(c, o.x, o.y - o.r, o.r * 1.4, '#c9d0ff'); c.globalAlpha = 1; }
+      circ(c, o.x - o.r * 0.35 + sw, o.y - o.r * 0.75, o.r * 0.62, T[0]); circ(c, o.x + o.r * 0.38 + sw, o.y - o.r * 0.8, o.r * 0.58, T[1]); circ(c, o.x + sw * 1.3, o.y - o.r * 1.2, o.r * 0.66, T[(o.tone + 1) % 3]); circ(c, o.x - o.r * 0.15 + sw * 1.3, o.y - o.r * 1.0, o.r * 0.4, T[(o.tone + 2) % 3]);
+    }
+  } else {
+    ell(c, o.x, o.y + o.r * 0.5, o.r * 1.05, o.r * 0.45, 'rgba(0,0,0,.28)');
+    if (th === 'earth') { // layered sandstone mesa
+      const w = o.r * 1.1, h = o.r * 1.2; c.fillStyle = world.pal.rock; c.beginPath(); c.moveTo(o.x - w, o.y + o.r * 0.4); c.lineTo(o.x - w * 0.8, o.y - h); c.lineTo(o.x + w * 0.85, o.y - h * 0.9); c.lineTo(o.x + w, o.y + o.r * 0.4); c.fill();
+      c.strokeStyle = 'rgba(120,80,40,.55)'; c.lineWidth = 2; for (let k = 1; k <= 3; k++) { const y = o.y - h + k * h * 0.33; c.beginPath(); c.moveTo(o.x - w * 0.9, y); c.lineTo(o.x + w * 0.92, y - 2); c.stroke(); }
+      c.fillStyle = 'rgba(255,240,200,.25)'; c.fillRect(o.x - w * 0.8, o.y - h, w * 1.6, 4);
+    } else if (th === 'storm') { // angular slate
+      c.fillStyle = world.pal.rock; c.beginPath(); c.moveTo(o.x - o.r, o.y + o.r * 0.3); c.lineTo(o.x - o.r * 0.5, o.y - o.r * 0.9); c.lineTo(o.x + o.r * 0.4, o.y - o.r * 0.7); c.lineTo(o.x + o.r, o.y + o.r * 0.3); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.moveTo(o.x - o.r * 0.5, o.y - o.r * 0.9); c.lineTo(o.x + o.r * 0.4, o.y - o.r * 0.7); c.lineTo(o.x, o.y - o.r * 0.2); c.fill();
+    } else if (th === 'fire') { // obsidian with a lava seam
+      ell(c, o.x, o.y, o.r, o.r * 0.85, world.pal.rock, o.v); c.globalAlpha = 0.5 + 0.3 * Math.sin(t * 2 + o.v); c.strokeStyle = '#ff7a2a'; c.lineWidth = 2; c.beginPath(); c.moveTo(o.x - o.r * 0.6, o.y - o.r * 0.1); c.lineTo(o.x - o.r * 0.1, o.y + o.r * 0.15); c.lineTo(o.x + o.r * 0.5, o.y - o.r * 0.2); c.stroke(); c.globalAlpha = 1;
+      c.globalAlpha = 0.18; ell(c, o.x - o.r * 0.25, o.y - o.r * 0.35, o.r * 0.45, o.r * 0.3, '#c9b8ff', o.v); c.globalAlpha = 1;
+    } else {
+      ell(c, o.x, o.y, o.r, o.r * 0.85, world.pal.rock, o.v);
+      if (th === 'water') { c.globalAlpha = 0.7; ell(c, o.x, o.y - o.r * 0.45, o.r * 0.75, o.r * 0.35, '#4f8a5a', o.v); c.globalAlpha = 1; c.strokeStyle = 'rgba(190,235,255,.3)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(o.x, o.y + o.r * 0.55, o.r * 1.25 + Math.sin(t * 2 + o.v) * 2, o.r * 0.4, 0, 0, TAU); c.stroke(); }
+      c.globalAlpha = 0.25; ell(c, o.x - o.r * 0.25, o.y - o.r * 0.3, o.r * 0.5, o.r * 0.35, '#fff', o.v); c.globalAlpha = 1;
+    }
+  }
+}
+// Ambient weather over the world (drawn on every device; no state, from the clock): fireflies, rain, dust, storm with
+// lightning flashes, rising embers, moon sparkles.
+function drawAmbient(c, x0, y0, VW, VH) {
+  const th = world.pal.theme || 'forest', t = game.t, hsh = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const at = (i, vx, vy, wrapX, wrapY) => ({ x: x0 + (((hsh(i) * wrapX + t * vx) % wrapX) + wrapX) % wrapX - 40, y: y0 + (((hsh(i + 99) * wrapY + t * vy) % wrapY) + wrapY) % wrapY - 40 });
+  const WX = VW + 80, WY = VH + 80;
+  c.save();
+  if (th === 'forest') { const n = Math.round(10 + 26 * night); for (let i = 0; i < n; i++) { const q = at(i, 8 * Math.sin(i), -6, WX, WY), a = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + i)); c.globalAlpha = a * (0.35 + 0.65 * night); circ(c, q.x + Math.sin(t + i) * 10, q.y, 2.2, '#e6ff8a'); c.globalAlpha *= 0.3; circ(c, q.x + Math.sin(t + i) * 10, q.y, 7, '#e6ff8a'); } }
+  else if (th === 'water' || th === 'storm') { const storm = th === 'storm', n = storm ? 110 : 60; c.strokeStyle = storm ? 'rgba(200,210,255,.35)' : 'rgba(190,225,255,.28)'; c.lineWidth = 1.2; c.beginPath();
+    for (let i = 0; i < n; i++) { const q = at(i, -120, 620, WX, WY); c.moveTo(q.x, q.y); c.lineTo(q.x - 4, q.y + 16); } c.stroke();
+    if (storm) { const k = t % 7.3, f = k < 0.12 ? 0.32 : k > 0.22 && k < 0.3 ? 0.18 : 0; if (f) { c.globalAlpha = f; c.fillStyle = '#e8e4ff'; c.fillRect(x0 - 40, y0 - 40, WX, WY); } } }
+  else if (th === 'earth') { for (let i = 0; i < 40; i++) { const q = at(i, 70 + 30 * hsh(i + 5), 6 * Math.sin(t + i), WX, WY); c.globalAlpha = 0.25 + 0.2 * hsh(i + 7); circ(c, q.x, q.y, 1.5 + 1.5 * hsh(i + 3), '#e8cf9a'); } }
+  else if (th === 'fire') { for (let i = 0; i < 46; i++) { const q = at(i, 10 * Math.sin(i), -45 - 30 * hsh(i + 2), WX, WY); c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5 + i); circ(c, q.x + Math.sin(t * 2 + i) * 6, q.y, 1.8, hsh(i + 4) < 0.5 ? '#ff8a3a' : '#ffd27a'); }
+    c.globalAlpha = 0.12; c.fillStyle = '#ff5a1a'; c.fillRect(x0 - 40, y0 - 40, WX, WY); }
+  else if (th === 'moon') { for (let i = 0; i < 34; i++) { const q = at(i, 4, -8, WX, WY), a = Math.max(0, Math.sin(t * 1.7 + i * 2.3)); c.globalAlpha = a * 0.8; c.fillStyle = '#e9ecff'; c.fillRect(q.x - 0.8, q.y - 3, 1.6, 6); c.fillRect(q.x - 3, q.y - 0.8, 6, 1.6); } }
+  c.restore();
 }
 function drawPoi(o) {
   const c = ctx, t = game.t; c.save(); c.translate(o.x, o.y);

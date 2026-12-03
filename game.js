@@ -302,8 +302,8 @@ function makeGround(p) {
   g.fillStyle = p.base; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 26; i++) { g.fillStyle = pick(p.spk); g.globalAlpha = 0.35; g.beginPath(); g.ellipse(rand(256), rand(256), rand(10, 34), rand(6, 20), rand(TAU), 0, TAU); g.fill(); }
   g.globalAlpha = 0.8;
-  for (let i = 0; i < 150; i++) { g.strokeStyle = pick(p.spk); g.lineWidth = 1.4; const x = rand(256), y = rand(256); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - rand(3, 7)); g.stroke(); }
-  g.globalAlpha = 1; return ctx.createPattern(c, 'repeat');
+  if (!['earth', 'storm', 'fire'].includes(p.theme)) for (let i = 0; i < 150; i++) { g.strokeStyle = pick(p.spk); g.lineWidth = 1.4; const x = rand(256), y = rand(256); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - rand(3, 7)); g.stroke(); }
+  g.globalAlpha = 1; groundTheme(g, p); return ctx.createPattern(c, 'repeat');
 }
 function clearEntities() { hazards = []; game.arena = null; enemies = []; projs = []; zones = []; pickups = []; parts = []; texts = []; fxs = []; evQ = []; tethers = []; for (const p of players) { p.decoy = null; p.decoyOn = false; } }
 function genWorld() {
@@ -1588,6 +1588,7 @@ function render() {
     c.globalAlpha = 1;
   }
   for (const q of parts) { c.globalAlpha = clamp(q.life / q.max, 0, 1); c.fillStyle = q.color; c.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); } c.globalAlpha = 1;
+  drawAmbient(c, cam.x, cam.y, VW, VH); // the chapter's weather (boss element)
   if (night > 0.01) {
     const g = c.createRadialGradient(p.x, p.y, 60, p.x, p.y, 520);
     g.addColorStop(0, 'rgba(12,14,48,' + 0.12 * night + ')'); g.addColorStop(1, 'rgba(5,6,26,' + 0.8 * night + ')');
@@ -2072,7 +2073,7 @@ function showProfile(extra) {
     $('pdo').onclick = () => { const p = importProfile($('pcode').value); if (!p) return showProfile('<div id="msg">' + L('That code is not valid.', '代碼無效。') + '</div>'); PROFILE = p; saveMe(); if (!PROFILE.unlocked.includes(net.diff)) setDiff('normal'); showProfile('<div class="wait">' + L('Profile restored.', '已還原檔案。') + '</div>'); };
   };
 }
-const chapterSub = () => 'Chapter ' + game.chapter + (world && world.pal.placeholder ? ' (preview)' : '');
+const chapterSub = () => 'Chapter ' + game.chapter;
 function beginRun(diff) {
   game = newGame(); game.diff = DIFF(diff).id; game.runId = randId(12); night = 0; nextId = 1; net.claims = new Map(); net.rolled = new Set(); genWorld(); hide();
   banner(world.pal.name, 'Day 1 — find the camps, caches and shrines.', 4); sfx('dawn');

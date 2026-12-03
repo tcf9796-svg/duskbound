@@ -205,7 +205,7 @@ const ZH = {
   "The Storm Heights": "雷暴高地",
   "The Ember Court": "餘燼宮廷",
   // places
-  'The Thornwood': '荊棘林', 'The Drowned Mire': '沉溺沼澤', 'The Ashen Reach': '灰燼荒原', 'The Frostfen': '霜沼', 'The Hollow Crown': '空洞王冠',
+  'The Thornwood': '荊棘林', 'The Drowned Mire': '沉溺沼澤', 'The Ashen Reach': '灰燼荒原', 'The Shifting Sands': '流沙荒原', 'The Frostfen': '霜沼', 'The Hollow Crown': '空洞王冠',
   // difficulties, rarities, weapons, upgrades
   'Normal': '普通', 'Nightmare': '夢魘', 'Hell': '地獄', 'Inferno': '煉獄',
   'Green': '綠色', 'Blue': '藍色', 'Purple': '紫色', 'Yellow': '黃色', 'Red': '紅色',

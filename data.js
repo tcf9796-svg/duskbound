@@ -103,15 +103,16 @@ const TALENTS = [
   { id: 'mend', filler: true, name: 'Mending', desc: 'Heal 50 health.', max: 1e9, f: p => heal(p, 50) },
   { id: 'ward', filler: true, name: 'Warding', desc: 'Gain a 30 shield that lasts until broken.', max: 1e9, f: p => { p.barrier = (p.barrier || 0) + 30; } },
 ];
+// Chapter biomes (reworked 2026-12-03): each follows its boss's element (`element` = BOSSES[i].element). `theme` picks
+// the ground details, the tree / rock shapes and the ambient weather (art.js: groundTheme, drawObs, drawAmbient).
 const PAL = [
-  { name: 'The Thornwood', base: '#2f4a33', spk: ['#3a5a3c', '#284029', '#466b45'], tree: ['#1c3522', '#2a4f31', '#3a6a40'], rock: '#6b7078' },
-  { name: 'The Drowned Mire', base: '#27404a', spk: ['#31525a', '#1f343c', '#3f6a66'], tree: ['#1f3040', '#2c4c5a', '#467478'], rock: '#5a5f73' },
-  { name: 'The Ashen Reach', base: '#43322f', spk: ['#54403a', '#352624', '#6a4a3c'], tree: ['#251a1a', '#472823', '#70392a'], rock: '#7a6c62' },
-  // Chapters 4-5: PLACEHOLDER biomes. New palettes only; they reuse the existing enemies and the Gloam Stag boss.
-  { name: 'The Storm Heights', placeholder: true, base: '#2e3148', spk: ['#3b3f5c', '#232638', '#4b4f72'], tree: ['#1d2033', '#2f3350', '#4a4f78'], rock: '#8a8fa8' },
-  { name: 'The Ember Court', placeholder: true, base: '#46261f', spk: ['#5a3026', '#331a15', '#6e3a28'], tree: ['#2a1410', '#4a2218', '#7a3420'], rock: '#7a6258' },
+  { name: 'The Thornwood', element: 'Forest', theme: 'forest', base: '#2f4a33', spk: ['#3a5a3c', '#284029', '#466b45'], tree: ['#1c3522', '#2a4f31', '#3a6a40'], rock: '#6b7078' },
+  { name: 'The Drowned Mire', element: 'Water', theme: 'water', base: '#244a55', spk: ['#2e5a66', '#1c3a44', '#3f7a7a'], tree: ['#1f4a48', '#2f6a60', '#4a8a78'], rock: '#56707a' },
+  { name: 'The Shifting Sands', element: 'Earth', theme: 'earth', base: '#8a6f45', spk: ['#9a7d50', '#76603a', '#a98a5a'], tree: ['#4f7a3a', '#5f8a44', '#3f6a30'], rock: '#b08a58' },
+  { name: 'The Storm Heights', element: 'Lightning', theme: 'storm', base: '#2c2f44', spk: ['#383c56', '#22253a', '#46496a'], tree: ['#7a6cff', '#a18cff', '#c9b8ff'], rock: '#5e6278' },
+  { name: 'The Ember Court', element: 'Fire', theme: 'fire', base: '#2a1715', spk: ['#3a1e1a', '#221110', '#4a2620'], tree: ['#4a3028', '#5a3a2e', '#3e2822'], rock: '#3a2e36' },
   // Hidden Chapter 6 (Inferno, after Nezha): Meow Meow's den
-  { name: 'The Moonlit Den', base: '#2a2640', spk: ['#363152', '#211d33', '#46406a'], tree: ['#1a1730', '#2c2850', '#4a4278'], rock: '#9a94b8' }
+  { name: 'The Moonlit Den', element: 'Moon', theme: 'moon', base: '#2a2640', spk: ['#363152', '#211d33', '#46406a'], tree: ['#8c96c8', '#a9b2e0', '#c9d0f2'], rock: '#9a94b8' }
 ];
 const DAY = 65, NIGHT = 45, CYCLE = DAY + NIGHT, DAYS = 3, TOTAL = CYCLE * DAYS;
 // Unsealing the boss early: a living player must stand inside the altar ring (UNSEAL_RADIUS) for UNSEAL_TIME seconds.

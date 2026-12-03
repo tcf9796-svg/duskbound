@@ -56,6 +56,7 @@ node tests/e2e/weapons.test.js
 node tests/e2e/damage.test.js
 node tests/e2e/levels.test.js
 node tests/e2e/camps.test.js
+node tests/e2e/biomes.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -83,7 +84,11 @@ page by republishing `dist/artifact.html` to the URL above.
   reached only after Chapter 5 on Inferno ("Follow the pawprints" on the DAWN screen; host chooses). The hardest boss:
   9 lives (`hp` is per life; losing one is a telegraphed gap shockwave), 3 phases by lives left (`phaseAt`). Defeat ends
   the run with the PURR screen and counts `PROFILE.meow` once per run (`recordMeow`, merged by max).
-- Chapters 4–5 biomes are placeholders (palettes only).
+- Chapter biomes follow the boss's element (decided 2026-12-03; `PAL` in `data.js`: `element` = `BOSSES[i].element`,
+  `theme` drives `groundTheme` / `drawObs` / `drawAmbient` in `art.js`): 1 Forest (Thornwood: leafy trees, fireflies),
+  2 Water (Drowned Mire: puddles, willows, rain), 3 Earth (Shifting Sands: cacti, mesas, dust), 4 Lightning (Storm Heights:
+  slate, crystals, rain + lightning flashes), 5 Fire (Ember Court: lava cracks, charred trees, embers), 6 Moon (Moonlit
+  Den: silver trees, moonflowers, sparkles). Visual only: obstacles keep the same collision.
 - Six heroes: Bramble, Wick, Vesper (everyone has them) and the unlockable Rowan, Mira and Lumen, unlocked for good
   by a campaign clear (all five chapters): Nightmare → Rowan, Hell → Mira, Inferno → Lumen (`CLEAR_HEROES` in
   `meta.js`, decided 2026-11-23; also granted on load to profiles that cleared earlier). The `c:<id>` items in
