@@ -77,7 +77,7 @@ const { launch, checker } = require('./harness');
     await winChapter();
   }
   ok(await A.evaluate(() => game.over) === 'final' && await B3.evaluate(() => game.over) === 'final', 'chapter 5 ends the campaign (both screens)');
-  ok(await A.evaluate(() => PAL[3].placeholder && PAL[4].placeholder && CHAPTERS === 5), 'chapters 4-5 are marked placeholder');
+  ok(await A.evaluate(() => !PAL[3].placeholder && !PAL[4].placeholder && PAL[3].theme === 'storm' && PAL[4].theme === 'fire' && CHAPTERS === 5), 'chapters 4-5 have real biomes (storm, fire)');
   ra = await rewardsOf(A); rb = await rewardsOf(B3);
   ok(ra.length === 5 && rb.length === 5 && new Set(rb.map(c => c.split(':')[1])).size === 5, 'five chapters: five results each, one per chapter');
   ok(JSON.stringify(await B3.evaluate(() => PROFILE.unlocked)) === '["normal","nightmare"]', 'Ben cleared Normal: Nightmare unlocked, nothing more');

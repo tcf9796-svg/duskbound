@@ -205,11 +205,11 @@ const ZH = {
   "The Storm Heights": "雷暴高地",
   "The Ember Court": "餘燼宮廷",
   // places
-  'The Thornwood': '荊棘林', 'The Drowned Mire': '沉溺沼澤', 'The Ashen Reach': '灰燼荒原', 'The Frostfen': '霜沼', 'The Hollow Crown': '空洞王冠',
+  'The Thornwood': '荊棘林', 'The Drowned Mire': '沉溺沼澤', 'The Ashen Reach': '灰燼荒原', 'The Shifting Sands': '流沙荒原', 'The Frostfen': '霜沼', 'The Hollow Crown': '空洞王冠',
   // difficulties, rarities, weapons, upgrades
   'Normal': '普通', 'Nightmare': '夢魘', 'Hell': '地獄', 'Inferno': '煉獄',
   'Green': '綠色', 'Blue': '藍色', 'Purple': '紫色', 'Yellow': '黃色', 'Red': '紅色',
-  'Thornmaul': '荊棘巨槌', 'Orange': '橙色', 'Weapon upgrade!': '武器升級！',
+  'Thornmaul': '荊棘巨槌', 'Orange': '橙色', 'The camp erupts!': '營地爆發了！', 'Weapon upgrade!': '武器升級！',
   'Worldroot Maul': '世界根巨槌', 'Dawnbrand Lantern': '曙光燈籠', 'Nightsilk Twinblades': '夜絲雙刃', 'Barkhide Shield': '樹皮盾', 'Thornguard': '荊棘護衛', 'Heartwood Bulwark': '心木壁壘', 'Ancient Oak Aegis': '古橡神盾',
   'Shard Knives': '碎鏡飛刀', 'Prism Blade': '稜鏡之刃', 'Mirrorfang': '鏡牙', 'Kaleidoscope Edge': '萬花鏡刃', 'Emberglass Lamp': '餘燼玻璃燈', 'Kinlight Censer': '親光香爐', 'Star-Bound Lantern': '星縛燈籠', 'Aurora Lantern': '極光燈籠',
   '+35% damage, +12% critical chance, sweep reach +30%': '傷害 +35%，暴擊率 +12%，橫掃範圍 +30%', '+30% damage, +1 cinder bolt, bolts pierce +1 enemy': '傷害 +30%，每次施放 +1 發燼火彈，燼火彈多穿透 1 名敵人',

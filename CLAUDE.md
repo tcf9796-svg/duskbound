@@ -55,6 +55,8 @@ node tests/e2e/voicehud.test.js
 node tests/e2e/weapons.test.js
 node tests/e2e/damage.test.js
 node tests/e2e/levels.test.js
+node tests/e2e/camps.test.js
+node tests/e2e/biomes.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -82,7 +84,11 @@ page by republishing `dist/artifact.html` to the URL above.
   reached only after Chapter 5 on Inferno ("Follow the pawprints" on the DAWN screen; host chooses). The hardest boss:
   9 lives (`hp` is per life; losing one is a telegraphed gap shockwave), 3 phases by lives left (`phaseAt`). Defeat ends
   the run with the PURR screen and counts `PROFILE.meow` once per run (`recordMeow`, merged by max).
-- Chapters 4–5 biomes are placeholders (palettes only).
+- Chapter biomes follow the boss's element (decided 2026-12-03; `PAL` in `data.js`: `element` = `BOSSES[i].element`,
+  `theme` drives `groundTheme` / `drawObs` / `drawAmbient` in `art.js`): 1 Forest (Thornwood: leafy trees, fireflies),
+  2 Water (Drowned Mire: puddles, willows, rain), 3 Earth (Shifting Sands: cacti, mesas, dust), 4 Lightning (Storm Heights:
+  slate, crystals, rain + lightning flashes), 5 Fire (Ember Court: lava cracks, charred trees, embers), 6 Moon (Moonlit
+  Den: silver trees, moonflowers, sparkles). Visual only: obstacles keep the same collision.
 - Six heroes: Bramble, Wick, Vesper (everyone has them) and the unlockable Rowan, Mira and Lumen, unlocked for good
   by a campaign clear (all five chapters): Nightmare → Rowan, Hell → Mira, Inferno → Lumen (`CLEAR_HEROES` in
   `meta.js`, decided 2026-11-23; also granted on load to profiles that cleared earlier). The `c:<id>` items in
@@ -90,7 +96,7 @@ page by republishing `dist/artifact.html` to the URL above.
   host only lets a guest play a hero their profile owns. Rowan and Lumen cast a second skill from the dash slot.
 - The boss is unsealed early by standing in the altar ring for `UNSEAL_TIME` (5 s, `data.js`), not by pressing F;
   any living player counts, the host keeps the time, progress drains when the ring is empty.
-- Network messages changed: `PEER_PREFIX` is `duskbound-v14-`. Bump it whenever messages change.
+- Network messages changed: `PEER_PREFIX` is `duskbound-v15-`. Bump it whenever messages change.
 - Work happens on a branch, then a pull request into `main`. Pull before starting, so PC and phone sessions don't
   drift apart again.
 - Online profiles merge, never overwrite (`mergeProfiles`); sign-in is email + password with no email
@@ -129,6 +135,9 @@ page by republishing `dist/artifact.html` to the URL above.
   `UPGRADES[k].per` each, at most `max` points; Reset is free). `prof.pts` is the truth, `prof.upgrades` the derived
   amounts (loadouts unchanged). Older profiles: upgrade amounts became points, past clears became experience. Merge:
   experience replays with rewards (higher kept), points take the higher per attribute, then `fitPoints`.
+- Enemy camps (decided 2026-12-03, `CAMP` in `game.js`): each camp is a breakable `campfire` enemy (no attacks, never moves,
+  skipped by auto attack and touch lock-on, no guards waiting). Breaking it spawns 8 + 2 × chapter monsters around it
+  (one elite, all charging) and drops gold / XP / maybe a heart; the camp POI shows ashes.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

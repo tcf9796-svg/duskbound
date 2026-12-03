@@ -323,7 +323,9 @@ const ET = {
   // boss arena objects (bosses.js): health and damage are set when they appear
   sapling: { r: 14, hp: 1, spd: 0, dmg: 0, xp: 0 }, orb: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }, vcore: { r: 16, hp: 1, spd: 0, dmg: 0, xp: 0 },
   pillar: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }, split: { r: 26, hp: 1, spd: 110, dmg: 0, xp: 0 }, mask: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 },
-  cage: { r: 24, hp: 1, spd: 0, dmg: 0, xp: 0 }, bind: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 }, rod: { r: 10, hp: 1, spd: 0, dmg: 0, xp: 0 }, brazier: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }
+  cage: { r: 24, hp: 1, spd: 0, dmg: 0, xp: 0 }, bind: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 }, rod: { r: 10, hp: 1, spd: 0, dmg: 0, xp: 0 }, brazier: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 },
+  // enemy camps: a breakable campfire; breaking it calls out a big wave (CAMP in game.js)
+  campfire: { r: 24, hp: 160, spd: 0, dmg: 0, xp: 0 }
 };
 const TALENTS = [
   { id: 'keen', name: 'Keen Edge', desc: '+15% damage.', max: 5, f: p => p.dmgMul += 0.15 },
@@ -364,15 +366,16 @@ const TALENTS = [
   { id: 'mend', filler: true, name: 'Mending', desc: 'Heal 50 health.', max: 1e9, f: p => heal(p, 50) },
   { id: 'ward', filler: true, name: 'Warding', desc: 'Gain a 30 shield that lasts until broken.', max: 1e9, f: p => { p.barrier = (p.barrier || 0) + 30; } },
 ];
+// Chapter biomes (reworked 2026-12-03): each follows its boss's element (`element` = BOSSES[i].element). `theme` picks
+// the ground details, the tree / rock shapes and the ambient weather (art.js: groundTheme, drawObs, drawAmbient).
 const PAL = [
-  { name: 'The Thornwood', base: '#2f4a33', spk: ['#3a5a3c', '#284029', '#466b45'], tree: ['#1c3522', '#2a4f31', '#3a6a40'], rock: '#6b7078' },
-  { name: 'The Drowned Mire', base: '#27404a', spk: ['#31525a', '#1f343c', '#3f6a66'], tree: ['#1f3040', '#2c4c5a', '#467478'], rock: '#5a5f73' },
-  { name: 'The Ashen Reach', base: '#43322f', spk: ['#54403a', '#352624', '#6a4a3c'], tree: ['#251a1a', '#472823', '#70392a'], rock: '#7a6c62' },
-  // Chapters 4-5: PLACEHOLDER biomes. New palettes only; they reuse the existing enemies and the Gloam Stag boss.
-  { name: 'The Storm Heights', placeholder: true, base: '#2e3148', spk: ['#3b3f5c', '#232638', '#4b4f72'], tree: ['#1d2033', '#2f3350', '#4a4f78'], rock: '#8a8fa8' },
-  { name: 'The Ember Court', placeholder: true, base: '#46261f', spk: ['#5a3026', '#331a15', '#6e3a28'], tree: ['#2a1410', '#4a2218', '#7a3420'], rock: '#7a6258' },
+  { name: 'The Thornwood', element: 'Forest', theme: 'forest', base: '#2f4a33', spk: ['#3a5a3c', '#284029', '#466b45'], tree: ['#1c3522', '#2a4f31', '#3a6a40'], rock: '#6b7078' },
+  { name: 'The Drowned Mire', element: 'Water', theme: 'water', base: '#244a55', spk: ['#2e5a66', '#1c3a44', '#3f7a7a'], tree: ['#1f4a48', '#2f6a60', '#4a8a78'], rock: '#56707a' },
+  { name: 'The Shifting Sands', element: 'Earth', theme: 'earth', base: '#8a6f45', spk: ['#9a7d50', '#76603a', '#a98a5a'], tree: ['#4f7a3a', '#5f8a44', '#3f6a30'], rock: '#b08a58' },
+  { name: 'The Storm Heights', element: 'Lightning', theme: 'storm', base: '#2c2f44', spk: ['#383c56', '#22253a', '#46496a'], tree: ['#7a6cff', '#a18cff', '#c9b8ff'], rock: '#5e6278' },
+  { name: 'The Ember Court', element: 'Fire', theme: 'fire', base: '#2a1715', spk: ['#3a1e1a', '#221110', '#4a2620'], tree: ['#4a3028', '#5a3a2e', '#3e2822'], rock: '#3a2e36' },
   // Hidden Chapter 6 (Inferno, after Nezha): Meow Meow's den
-  { name: 'The Moonlit Den', base: '#2a2640', spk: ['#363152', '#211d33', '#46406a'], tree: ['#1a1730', '#2c2850', '#4a4278'], rock: '#9a94b8' }
+  { name: 'The Moonlit Den', element: 'Moon', theme: 'moon', base: '#2a2640', spk: ['#363152', '#211d33', '#46406a'], tree: ['#8c96c8', '#a9b2e0', '#c9d0f2'], rock: '#9a94b8' }
 ];
 const DAY = 65, NIGHT = 45, CYCLE = DAY + NIGHT, DAYS = 3, TOTAL = CYCLE * DAYS;
 // Unsealing the boss early: a living player must stand inside the altar ring (UNSEAL_RADIUS) for UNSEAL_TIME seconds.
@@ -638,11 +641,11 @@ const ZH = {
   "The Storm Heights": "雷暴高地",
   "The Ember Court": "餘燼宮廷",
   // places
-  'The Thornwood': '荊棘林', 'The Drowned Mire': '沉溺沼澤', 'The Ashen Reach': '灰燼荒原', 'The Frostfen': '霜沼', 'The Hollow Crown': '空洞王冠',
+  'The Thornwood': '荊棘林', 'The Drowned Mire': '沉溺沼澤', 'The Ashen Reach': '灰燼荒原', 'The Shifting Sands': '流沙荒原', 'The Frostfen': '霜沼', 'The Hollow Crown': '空洞王冠',
   // difficulties, rarities, weapons, upgrades
   'Normal': '普通', 'Nightmare': '夢魘', 'Hell': '地獄', 'Inferno': '煉獄',
   'Green': '綠色', 'Blue': '藍色', 'Purple': '紫色', 'Yellow': '黃色', 'Red': '紅色',
-  'Thornmaul': '荊棘巨槌', 'Orange': '橙色', 'Weapon upgrade!': '武器升級！',
+  'Thornmaul': '荊棘巨槌', 'Orange': '橙色', 'The camp erupts!': '營地爆發了！', 'Weapon upgrade!': '武器升級！',
   'Worldroot Maul': '世界根巨槌', 'Dawnbrand Lantern': '曙光燈籠', 'Nightsilk Twinblades': '夜絲雙刃', 'Barkhide Shield': '樹皮盾', 'Thornguard': '荊棘護衛', 'Heartwood Bulwark': '心木壁壘', 'Ancient Oak Aegis': '古橡神盾',
   'Shard Knives': '碎鏡飛刀', 'Prism Blade': '稜鏡之刃', 'Mirrorfang': '鏡牙', 'Kaleidoscope Edge': '萬花鏡刃', 'Emberglass Lamp': '餘燼玻璃燈', 'Kinlight Censer': '親光香爐', 'Star-Bound Lantern': '星縛燈籠', 'Aurora Lantern': '極光燈籠',
   '+35% damage, +12% critical chance, sweep reach +30%': '傷害 +35%，暴擊率 +12%，橫掃範圍 +30%', '+30% damage, +1 cinder bolt, bolts pierce +1 enemy': '傷害 +30%，每次施放 +1 發燼火彈，燼火彈多穿透 1 名敵人',
@@ -1256,16 +1259,93 @@ function drawEnemy(e) {
     for (let i = 0; i < 5; i++) { const q = i * TAU / 5 + 0.4, bx = e.x + Math.cos(q) * r * 0.9, by = e.y + r * 0.6 + Math.sin(q) * r * 0.35; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + Math.cos(q) * 6, by - r * 0.6, e.x + Math.cos(q) * r * 0.4, e.y - r * 0.2); ctx.stroke(); }
   }
 }
-function drawObs(o) {
-  const c = ctx, T = world.pal.tree;
-  if (o.tree) {
-    ell(c, o.x, o.y + 6, o.r * 0.8, o.r * 0.3, 'rgba(0,0,0,.28)'); c.fillStyle = '#3d2c1e'; c.fillRect(o.x - 6, o.y - o.r * 0.7, 12, o.r * 0.7 + 6);
-    const sw = Math.sin(game.t * 0.8 + o.v) * 2;
-    circ(c, o.x - o.r * 0.35 + sw, o.y - o.r * 0.75, o.r * 0.62, T[0]); circ(c, o.x + o.r * 0.38 + sw, o.y - o.r * 0.8, o.r * 0.58, T[1]); circ(c, o.x + sw * 1.3, o.y - o.r * 1.2, o.r * 0.66, T[(o.tone + 1) % 3]); circ(c, o.x - o.r * 0.15 + sw * 1.3, o.y - o.r * 1.35, o.r * 0.3, T[2]);
-  } else {
-    ell(c, o.x, o.y + o.r * 0.5, o.r * 1.05, o.r * 0.45, 'rgba(0,0,0,.28)'); ell(c, o.x, o.y, o.r, o.r * 0.85, world.pal.rock, o.v);
-    c.globalAlpha = 0.25; ell(c, o.x - o.r * 0.25, o.y - o.r * 0.3, o.r * 0.5, o.r * 0.35, '#fff', o.v); c.globalAlpha = 1;
+// ---------- chapter biomes (theme from world.pal: forest / water / earth / storm / fire / moon) ----------
+// Extra ground details painted into the repeating 256 px ground tile.
+function groundTheme(g, p) {
+  const R = (a, b) => a + Math.random() * (b - a), th = p.theme;
+  if (th === 'water') { // puddles with ripples, lily pads
+    for (let i = 0; i < 7; i++) { const x = R(0, 256), y = R(0, 256), rx = R(14, 34); g.fillStyle = 'rgba(90,170,200,.22)'; g.beginPath(); g.ellipse(x, y, rx, rx * 0.55, 0, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(190,235,255,.25)'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x, y, rx * 0.6, rx * 0.32, 0, 0, TAU); g.stroke(); }
+    for (let i = 0; i < 6; i++) { const x = R(0, 256), y = R(0, 256), r = R(4, 7); g.fillStyle = '#3f8a5a'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, 0.4, TAU - 0.1); g.fill(); }
+  } else if (th === 'earth') { // sand ripples, cracks, pebbles
+    g.strokeStyle = 'rgba(255,230,180,.16)'; g.lineWidth = 2; for (let i = 0; i < 10; i++) { const y = R(0, 256), x = R(0, 200); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 25, y - 6, x + 55, y); g.stroke(); }
+    g.strokeStyle = 'rgba(60,40,20,.45)'; g.lineWidth = 1.3; for (let i = 0; i < 4; i++) { let x = R(0, 256), y = R(0, 256); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += R(-16, 16); y += R(6, 16); g.lineTo(x, y); } g.stroke(); }
+    for (let i = 0; i < 18; i++) { g.fillStyle = Math.random() < 0.5 ? '#6e5634' : '#b39466'; g.beginPath(); g.arc(R(0, 256), R(0, 256), R(1.5, 3.5), 0, TAU); g.fill(); }
+  } else if (th === 'storm') { // cracked slate slabs, faint violet veins
+    g.strokeStyle = 'rgba(15,16,28,.5)'; g.lineWidth = 1.5; for (let x = 0; x < 256; x += 64) for (let y = 0; y < 256; y += 48) { g.strokeRect(x + R(-3, 3) + (y / 48 % 2) * 32, y + R(-3, 3), 62, 46); }
+    g.strokeStyle = 'rgba(170,140,255,.35)'; g.lineWidth = 1; for (let i = 0; i < 4; i++) { let x = R(0, 256), y = R(0, 256); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) { x += R(-18, 18); y += R(8, 18); g.lineTo(x, y); } g.stroke(); }
+  } else if (th === 'fire') { // glowing lava cracks, ash
+    for (let i = 0; i < 6; i++) { let x = R(0, 256), y = R(0, 256); const pts = [[x, y]]; for (let k = 0; k < 5; k++) { x += R(-20, 20); y += R(6, 20); pts.push([x, y]); }
+      for (const [w, col] of [[6, 'rgba(255,80,20,.18)'], [3, 'rgba(255,120,40,.55)'], [1.2, 'rgba(255,220,120,.9)']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); pts.forEach(([a, b], n) => n ? g.lineTo(a, b) : g.moveTo(a, b)); g.stroke(); } }
+    for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(120,110,110,.25)'; g.fillRect(R(0, 256), R(0, 256), 2, 2); }
+  } else if (th === 'moon') { // pale moonflowers and glints
+    for (let i = 0; i < 10; i++) { const x = R(0, 256), y = R(0, 256); g.fillStyle = 'rgba(220,225,255,.55)'; for (let k = 0; k < 5; k++) { const a = k * TAU / 5; g.beginPath(); g.arc(x + Math.cos(a) * 2.5, y + Math.sin(a) * 2.5, 1.8, 0, TAU); g.fill(); } g.fillStyle = '#f3e7a0'; g.beginPath(); g.arc(x, y, 1.2, 0, TAU); g.fill(); }
   }
+}
+function drawObs(o) {
+  const c = ctx, T = world.pal.tree, th = world.pal.theme || 'forest', t = game.t;
+  if (o.tree) {
+    const sw = Math.sin(t * 0.8 + o.v) * 2;
+    if (th === 'water') { // willow over a pool: drooping fronds and arching roots
+      ell(c, o.x, o.y + 6, o.r * 0.95, o.r * 0.34, 'rgba(90,170,200,.25)'); c.strokeStyle = '#3a2c24'; c.lineWidth = 4; c.beginPath(); c.moveTo(o.x - 12, o.y + 6); c.quadraticCurveTo(o.x - 6, o.y - 8, o.x, o.y - 4); c.moveTo(o.x + 12, o.y + 6); c.quadraticCurveTo(o.x + 6, o.y - 8, o.x, o.y - 4); c.stroke();
+      c.fillStyle = '#3d2c1e'; c.fillRect(o.x - 5, o.y - o.r * 0.9, 10, o.r * 0.9); circ(c, o.x + sw, o.y - o.r * 1.05, o.r * 0.6, T[o.tone % 3]);
+      c.strokeStyle = T[(o.tone + 1) % 3]; c.lineWidth = 3; for (let k = -3; k <= 3; k++) { const x = o.x + k * o.r * 0.16 + sw; c.beginPath(); c.moveTo(x, o.y - o.r * 1.2); c.quadraticCurveTo(x + k * 3, o.y - o.r * 0.6, x + k * 2 + Math.sin(t * 1.5 + k + o.v) * 2, o.y - o.r * 0.15); c.stroke(); }
+    } else if (th === 'earth') { // saguaro cactus
+      ell(c, o.x, o.y + 6, o.r * 0.6, o.r * 0.22, 'rgba(0,0,0,.25)'); const h = o.r * 1.6, col = T[o.tone % 3];
+      c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = o.r * 0.42; c.beginPath(); c.moveTo(o.x, o.y + 4); c.lineTo(o.x, o.y - h); c.stroke();
+      c.lineWidth = o.r * 0.28; c.beginPath(); c.moveTo(o.x, o.y - h * 0.45); c.lineTo(o.x - o.r * 0.55, o.y - h * 0.45); c.lineTo(o.x - o.r * 0.55, o.y - h * 0.8); c.moveTo(o.x, o.y - h * 0.6); c.lineTo(o.x + o.r * 0.55, o.y - h * 0.6); c.lineTo(o.x + o.r * 0.55, o.y - h * 0.95); c.stroke();
+      c.strokeStyle = 'rgba(255,255,255,.18)'; c.lineWidth = 2; c.beginPath(); c.moveTo(o.x - 3, o.y); c.lineTo(o.x - 3, o.y - h); c.stroke(); c.lineCap = 'butt';
+    } else if (th === 'storm') { // lightning crystal cluster
+      ell(c, o.x, o.y + 6, o.r * 0.75, o.r * 0.26, 'rgba(0,0,0,.3)'); const glow = 0.55 + 0.25 * Math.sin(t * 3 + o.v * 3);
+      for (const [dx, h, w, k] of [[-o.r * 0.35, o.r * 1.1, o.r * 0.32, 0], [o.r * 0.3, o.r * 0.9, o.r * 0.3, 1], [0, o.r * 1.6, o.r * 0.4, 2]]) {
+        c.fillStyle = T[k]; c.beginPath(); c.moveTo(o.x + dx - w, o.y + 4); c.lineTo(o.x + dx - w * 0.6, o.y - h * 0.8); c.lineTo(o.x + dx, o.y - h); c.lineTo(o.x + dx + w * 0.6, o.y - h * 0.8); c.lineTo(o.x + dx + w, o.y + 4); c.fill();
+        c.fillStyle = 'rgba(255,255,255,' + 0.3 * glow + ')'; c.beginPath(); c.moveTo(o.x + dx - w * 0.2, o.y); c.lineTo(o.x + dx, o.y - h * 0.9); c.lineTo(o.x + dx + w * 0.15, o.y); c.fill(); }
+      c.globalAlpha = 0.25 * glow; circ(c, o.x, o.y - o.r * 0.8, o.r * 1.1, '#b8a6ff'); c.globalAlpha = 1;
+    } else if (th === 'fire') { // charred tree with smouldering tips
+      ell(c, o.x, o.y + 6, o.r * 0.7, o.r * 0.26, 'rgba(0,0,0,.35)'); c.strokeStyle = T[o.tone % 3]; c.lineCap = 'round'; c.lineWidth = 9; c.beginPath(); c.moveTo(o.x, o.y + 4); c.lineTo(o.x + sw * 0.3, o.y - o.r * 1.3); c.stroke();
+      c.lineWidth = 4; const tips = [[-o.r * 0.7, -o.r * 1.5], [o.r * 0.65, -o.r * 1.35], [-o.r * 0.3, -o.r * 1.8], [o.r * 0.25, -o.r * 1.75]];
+      c.beginPath(); for (const [dx, dy] of tips) { c.moveTo(o.x, o.y - o.r * 0.9); c.lineTo(o.x + dx, o.y + dy); } c.stroke(); c.lineCap = 'butt';
+      for (const [dx, dy] of tips) { c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 6 + dx); circ(c, o.x + dx, o.y + dy, 2.5, '#ff8a3a'); } c.globalAlpha = 1;
+    } else { // forest (and moon: silver trees that glow faintly)
+      ell(c, o.x, o.y + 6, o.r * 0.8, o.r * 0.3, 'rgba(0,0,0,.28)'); c.fillStyle = th === 'moon' ? '#4a4660' : '#3d2c1e'; c.fillRect(o.x - 6, o.y - o.r * 0.7, 12, o.r * 0.7 + 6);
+      if (th === 'moon') { c.globalAlpha = 0.18 + 0.08 * Math.sin(t * 2 + o.v); circ(c, o.x, o.y - o.r, o.r * 1.4, '#c9d0ff'); c.globalAlpha = 1; }
+      circ(c, o.x - o.r * 0.35 + sw, o.y - o.r * 0.75, o.r * 0.62, T[0]); circ(c, o.x + o.r * 0.38 + sw, o.y - o.r * 0.8, o.r * 0.58, T[1]); circ(c, o.x + sw * 1.3, o.y - o.r * 1.2, o.r * 0.66, T[(o.tone + 1) % 3]); circ(c, o.x - o.r * 0.15 + sw * 1.3, o.y - o.r * 1.0, o.r * 0.4, T[(o.tone + 2) % 3]);
+    }
+  } else {
+    ell(c, o.x, o.y + o.r * 0.5, o.r * 1.05, o.r * 0.45, 'rgba(0,0,0,.28)');
+    if (th === 'earth') { // layered sandstone mesa
+      const w = o.r * 1.1, h = o.r * 1.2; c.fillStyle = world.pal.rock; c.beginPath(); c.moveTo(o.x - w, o.y + o.r * 0.4); c.lineTo(o.x - w * 0.8, o.y - h); c.lineTo(o.x + w * 0.85, o.y - h * 0.9); c.lineTo(o.x + w, o.y + o.r * 0.4); c.fill();
+      c.strokeStyle = 'rgba(120,80,40,.55)'; c.lineWidth = 2; for (let k = 1; k <= 3; k++) { const y = o.y - h + k * h * 0.33; c.beginPath(); c.moveTo(o.x - w * 0.9, y); c.lineTo(o.x + w * 0.92, y - 2); c.stroke(); }
+      c.fillStyle = 'rgba(255,240,200,.25)'; c.fillRect(o.x - w * 0.8, o.y - h, w * 1.6, 4);
+    } else if (th === 'storm') { // angular slate
+      c.fillStyle = world.pal.rock; c.beginPath(); c.moveTo(o.x - o.r, o.y + o.r * 0.3); c.lineTo(o.x - o.r * 0.5, o.y - o.r * 0.9); c.lineTo(o.x + o.r * 0.4, o.y - o.r * 0.7); c.lineTo(o.x + o.r, o.y + o.r * 0.3); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.14)'; c.beginPath(); c.moveTo(o.x - o.r * 0.5, o.y - o.r * 0.9); c.lineTo(o.x + o.r * 0.4, o.y - o.r * 0.7); c.lineTo(o.x, o.y - o.r * 0.2); c.fill();
+    } else if (th === 'fire') { // obsidian with a lava seam
+      ell(c, o.x, o.y, o.r, o.r * 0.85, world.pal.rock, o.v); c.globalAlpha = 0.5 + 0.3 * Math.sin(t * 2 + o.v); c.strokeStyle = '#ff7a2a'; c.lineWidth = 2; c.beginPath(); c.moveTo(o.x - o.r * 0.6, o.y - o.r * 0.1); c.lineTo(o.x - o.r * 0.1, o.y + o.r * 0.15); c.lineTo(o.x + o.r * 0.5, o.y - o.r * 0.2); c.stroke(); c.globalAlpha = 1;
+      c.globalAlpha = 0.18; ell(c, o.x - o.r * 0.25, o.y - o.r * 0.35, o.r * 0.45, o.r * 0.3, '#c9b8ff', o.v); c.globalAlpha = 1;
+    } else {
+      ell(c, o.x, o.y, o.r, o.r * 0.85, world.pal.rock, o.v);
+      if (th === 'water') { c.globalAlpha = 0.7; ell(c, o.x, o.y - o.r * 0.45, o.r * 0.75, o.r * 0.35, '#4f8a5a', o.v); c.globalAlpha = 1; c.strokeStyle = 'rgba(190,235,255,.3)'; c.lineWidth = 1.5; c.beginPath(); c.ellipse(o.x, o.y + o.r * 0.55, o.r * 1.25 + Math.sin(t * 2 + o.v) * 2, o.r * 0.4, 0, 0, TAU); c.stroke(); }
+      c.globalAlpha = 0.25; ell(c, o.x - o.r * 0.25, o.y - o.r * 0.3, o.r * 0.5, o.r * 0.35, '#fff', o.v); c.globalAlpha = 1;
+    }
+  }
+}
+// Ambient weather over the world (drawn on every device; no state, from the clock): fireflies, rain, dust, storm with
+// lightning flashes, rising embers, moon sparkles.
+function drawAmbient(c, x0, y0, VW, VH) {
+  const th = world.pal.theme || 'forest', t = game.t, hsh = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+  const at = (i, vx, vy, wrapX, wrapY) => ({ x: x0 + (((hsh(i) * wrapX + t * vx) % wrapX) + wrapX) % wrapX - 40, y: y0 + (((hsh(i + 99) * wrapY + t * vy) % wrapY) + wrapY) % wrapY - 40 });
+  const WX = VW + 80, WY = VH + 80;
+  c.save();
+  if (th === 'forest') { const n = Math.round(10 + 26 * night); for (let i = 0; i < n; i++) { const q = at(i, 8 * Math.sin(i), -6, WX, WY), a = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + i)); c.globalAlpha = a * (0.35 + 0.65 * night); circ(c, q.x + Math.sin(t + i) * 10, q.y, 2.2, '#e6ff8a'); c.globalAlpha *= 0.3; circ(c, q.x + Math.sin(t + i) * 10, q.y, 7, '#e6ff8a'); } }
+  else if (th === 'water' || th === 'storm') { const storm = th === 'storm', n = storm ? 110 : 60; c.strokeStyle = storm ? 'rgba(200,210,255,.35)' : 'rgba(190,225,255,.28)'; c.lineWidth = 1.2; c.beginPath();
+    for (let i = 0; i < n; i++) { const q = at(i, -120, 620, WX, WY); c.moveTo(q.x, q.y); c.lineTo(q.x - 4, q.y + 16); } c.stroke();
+    if (storm) { const k = t % 7.3, f = k < 0.12 ? 0.32 : k > 0.22 && k < 0.3 ? 0.18 : 0; if (f) { c.globalAlpha = f; c.fillStyle = '#e8e4ff'; c.fillRect(x0 - 40, y0 - 40, WX, WY); } } }
+  else if (th === 'earth') { for (let i = 0; i < 40; i++) { const q = at(i, 70 + 30 * hsh(i + 5), 6 * Math.sin(t + i), WX, WY); c.globalAlpha = 0.25 + 0.2 * hsh(i + 7); circ(c, q.x, q.y, 1.5 + 1.5 * hsh(i + 3), '#e8cf9a'); } }
+  else if (th === 'fire') { for (let i = 0; i < 46; i++) { const q = at(i, 10 * Math.sin(i), -45 - 30 * hsh(i + 2), WX, WY); c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 5 + i); circ(c, q.x + Math.sin(t * 2 + i) * 6, q.y, 1.8, hsh(i + 4) < 0.5 ? '#ff8a3a' : '#ffd27a'); }
+    c.globalAlpha = 0.12; c.fillStyle = '#ff5a1a'; c.fillRect(x0 - 40, y0 - 40, WX, WY); }
+  else if (th === 'moon') { for (let i = 0; i < 34; i++) { const q = at(i, 4, -8, WX, WY), a = Math.max(0, Math.sin(t * 1.7 + i * 2.3)); c.globalAlpha = a * 0.8; c.fillStyle = '#e9ecff'; c.fillRect(q.x - 0.8, q.y - 3, 1.6, 6); c.fillRect(q.x - 3, q.y - 0.8, 6, 1.6); } }
+  c.restore();
 }
 function drawPoi(o) {
   const c = ctx, t = game.t; c.save(); c.translate(o.x, o.y);
@@ -1301,9 +1381,10 @@ function drawPoi(o) {
       c.fillStyle = '#7a3f3f'; c.beginPath(); c.moveTo(-26, -8); c.lineTo(0, -40); c.lineTo(26, -8); c.fill(); c.fillStyle = '#f3d48a'; c.beginPath(); c.moveTo(-9, -8); c.lineTo(0, -29); c.lineTo(9, -8); c.fill();
       c.fillStyle = '#4a3020'; c.fillRect(-22, -8, 44, 18); circ(c, 0, -14, 6, '#2a2233'); c.fillStyle = '#ffe07a'; c.fillRect(-3, -15, 2, 2); c.fillRect(1, -15, 2, 2);
       break;
-    case 'camp':
-      c.strokeStyle = '#4a3020'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-12, 8); c.lineTo(12, 0); c.moveTo(12, 8); c.lineTo(-12, 0); c.stroke();
-      c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-8, 2); c.quadraticCurveTo(0, -26 - Math.sin(t * 9) * 5, 8, 2); c.fill(); c.fillStyle = '#ffe07a'; c.beginPath(); c.moveTo(-4, 2); c.quadraticCurveTo(0, -14 - Math.sin(t * 11) * 3, 4, 2); c.fill();
+    case 'camp': // the standing campfire is an enemy (drawSummon); the POI shows the ashes once it is broken
+      if (!o.used) break;
+      c.strokeStyle = '#2a2018'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-14, 10); c.lineTo(14, 2); c.moveTo(14, 10); c.lineTo(-14, 2); c.stroke();
+      ell(c, 0, 8, 18, 6, 'rgba(60,55,60,.6)'); if (Math.random() < 0.08) parts.push({ x: o.x + rand(-6, 6), y: o.y, vx: rand(-6, 6), vy: -rand(15, 30), life: 1.6, max: 1.6, color: 'rgba(160,160,170,.5)', size: 4 });
       break;
   }
   c.restore();
@@ -1899,7 +1980,7 @@ function drawHazards(c) {
     c.restore();
   }
 }
-const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier']);
+const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier', 'campfire']);
 // Boss art: original, drawn in code, one design per chapter. (Placeholder-quality: simple shapes, no sprites yet.)
 function drawBossBody(c, e) {
   const C = bossCfg(game.chapter), t = game.t + (e.ph || 0), P2 = game.boss && game.boss.phase >= 2, P3 = game.boss && game.boss.phase === 3, fl = e.dir || 1, s = e.r / 50;
@@ -1997,6 +2078,15 @@ function drawSummon(c, e) {
     case 'cage': { c.strokeStyle = '#7a5a36'; c.lineWidth = 5; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; c.beginPath(); c.moveTo(Math.cos(a) * 26, Math.sin(a) * 12 + 14); c.quadraticCurveTo(Math.cos(a) * 34, -10, 0, -34); c.stroke(); } c.fillStyle = '#ffd27a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center'; c.fillText(T('BREAK!'), 0, -40); break; }
     case 'bind': { c.strokeStyle = '#e0312a'; c.lineWidth = 4; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(0, -4 + i * 8, 24, 7, 0, 0, TAU); c.stroke(); } c.fillStyle = '#ffd27a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center'; c.fillText(T('BREAK!'), 0, -24); break; }
     case 'rod': ell(c, 0, 14, 16, 6, 'rgba(0,0,0,.35)'); c.fillStyle = '#5a5f73'; c.fillRect(-6, -60, 12, 74); c.fillStyle = '#c9b2ff'; circ(c, 0, -64, 8, '#c9b2ff'); c.strokeStyle = 'rgba(201,178,255,.35)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 90, 0, TAU); c.stroke(); c.setLineDash([]); break;
+    case 'campfire': { // enemy camp: stone ring, crossed logs, a tall fire; cracks show as it is hurt
+      const f = e.hp / (e.maxHp || 1);
+      ell(c, 0, 14, 30, 10, 'rgba(0,0,0,.35)'); for (let i = 0; i < 9; i++) { const a = i * TAU / 9; ell(c, Math.cos(a) * 24, 8 + Math.sin(a) * 9, 6, 4.5, i % 2 ? '#6e6a76' : '#827d8c'); }
+      c.strokeStyle = '#4a3020'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-15, 12); c.lineTo(15, 2); c.moveTo(15, 12); c.lineTo(-15, 2); c.moveTo(0, 14); c.lineTo(0, 0); c.stroke();
+      const h = 30 + 10 * f + Math.sin(t * 9) * 5; c.fillStyle = '#ff6a2a'; c.beginPath(); c.moveTo(-12, 6); c.quadraticCurveTo(-6, -h * 0.6, 0, -h); c.quadraticCurveTo(6, -h * 0.6, 12, 6); c.fill();
+      c.fillStyle = '#ffb347'; c.beginPath(); c.moveTo(-7, 6); c.quadraticCurveTo(0, -h * 0.7, 7, 6); c.fill(); c.fillStyle = '#fff2a8'; c.beginPath(); c.moveTo(-3, 6); c.quadraticCurveTo(0, -h * 0.35, 3, 6); c.fill();
+      if (f < 0.66) { c.strokeStyle = 'rgba(30,10,0,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, 4); c.lineTo(-4, 9); c.lineTo(-8, 13); if (f < 0.33) { c.moveTo(8, 3); c.lineTo(3, 8); c.lineTo(9, 12); } c.stroke(); }
+      if (Math.random() < 0.3) parts.push({ x: e.x + rand(-8, 8), y: e.y - h * 0.6, vx: rand(-10, 10), vy: -rand(30, 60), life: 0.8, max: 0.8, color: '#ffb347', size: 2.5 });
+      break; }
     case 'brazier': ell(c, 0, 14, 20, 7, 'rgba(0,0,0,.35)'); c.fillStyle = '#6b6560'; rr(c, -18, -10, 36, 24, 5); c.fill(); if (e.state !== 'rest') { c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-12, -10); c.quadraticCurveTo(0, -42 - Math.sin(t * 9) * 6, 12, -10); c.fill(); c.fillStyle = '#ffe07a'; c.beginPath(); c.moveTo(-6, -10); c.quadraticCurveTo(0, -26, 6, -10); c.fill(); } break;
   }
   if (e.flash > 0) { c.globalAlpha = 0.5; circ(c, 0, -4, 18, '#fff'); c.globalAlpha = 1; }
@@ -2482,7 +2572,7 @@ function toggleAuto() {
   playSfx('pick');
 }
 const targetable = e => !e.dead && !e.invuln && !['rod', 'pillar', 'brazier'].includes(e.type) && !(e.type === 'boss' && game.boss && game.boss.hidden);
-function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
+function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e) || e.type === 'campfire') continue; /* auto attack never breaks a camp by itself */ const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
 // Fixed sticks: move bottom-left (moveHome), aim bottom-right (aimHome); the rings never move, the knob points from the
 // ring's centre toward the thumb. The action buttons sit on an arc around the aim stick, never under its ring.
 const STICK_R = 52; // stick travel (× touchU)
@@ -2544,7 +2634,7 @@ function touchInput() {
   if (s && dl > 12) { touch.aimA = Math.atan2(dy, dx); const d = 120 + 280 * clamp(dl / R, 0, 1); aim = { x: p.x + Math.cos(touch.aimA) * d, y: p.y + Math.sin(touch.aimA) * d }; }
   else {
     // not dragging the aim stick: lock on to the nearest enemy, else face the way we are walking
-    let best = null, bd = 460; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } }
+    let best = null, bd = 460; for (const e of enemies) { if (!targetable(e) || e.type === 'campfire') continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } }
     if (best) { touch.aimA = angTo(p, best); aim = { x: best.x, y: best.y }; }
     else { if (mx || my) touch.aimA = Math.atan2(my, mx); aim = { x: p.x + Math.cos(touch.aimA) * 200, y: p.y + Math.sin(touch.aimA) * 200 }; }
   }
@@ -2597,7 +2687,7 @@ const setDiff = d => { if (!PROFILE.unlocked.includes(d)) return; net.diff = d; 
 // Players counted for scaling: everyone in the session, including disconnected players whose slot is still held.
 const partyN = () => Math.max(1, players.length + (net.mode === 'host' ? net.away.size : 0));
 const partyMul = per => 1 + per * (partyN() - 1);
-const ETN = ['husk', 'spitter', 'ram', 'bloat', 'wisp', 'boss', 'sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier'], STN = ['b_tel', 'b_act', 'b_rec', 'b_hide', 'chase', 'wind', 'rest', 'charge', 'fuse', 'bwind', 'bcharge', 'ring', 'slam'];
+const ETN = ['husk', 'spitter', 'ram', 'bloat', 'wisp', 'boss', 'sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier', 'campfire'], STN = ['b_tel', 'b_act', 'b_rec', 'b_hide', 'chase', 'wind', 'rest', 'charge', 'fuse', 'bwind', 'bcharge', 'ring', 'slam'];
 const DASH_CD = 2.2, ULT_CD = 40;
 
 function newPlayer(pid, hero, name) {
@@ -2645,8 +2735,8 @@ function makeGround(p) {
   g.fillStyle = p.base; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 26; i++) { g.fillStyle = pick(p.spk); g.globalAlpha = 0.35; g.beginPath(); g.ellipse(rand(256), rand(256), rand(10, 34), rand(6, 20), rand(TAU), 0, TAU); g.fill(); }
   g.globalAlpha = 0.8;
-  for (let i = 0; i < 150; i++) { g.strokeStyle = pick(p.spk); g.lineWidth = 1.4; const x = rand(256), y = rand(256); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - rand(3, 7)); g.stroke(); }
-  g.globalAlpha = 1; return ctx.createPattern(c, 'repeat');
+  if (!['earth', 'storm', 'fire'].includes(p.theme)) for (let i = 0; i < 150; i++) { g.strokeStyle = pick(p.spk); g.lineWidth = 1.4; const x = rand(256), y = rand(256); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - rand(3, 7)); g.stroke(); }
+  g.globalAlpha = 1; groundTheme(g, p); return ctx.createPattern(c, 'repeat');
 }
 function clearEntities() { hazards = []; game.arena = null; enemies = []; projs = []; zones = []; pickups = []; parts = []; texts = []; fxs = []; evQ = []; tethers = []; for (const p of players) { p.decoy = null; p.decoyOn = false; } }
 function genWorld() {
@@ -2669,11 +2759,27 @@ function genWorld() {
     world.obs.push({ x: q.x, y: q.y, r, cr: tree ? rand(13, 17) : r, tree, v: rand(TAU), tone: randi(0, 2) });
   }
   players.forEach((p, i) => { const pa = i * TAU / players.length, d = players.length > 1 ? 45 : 0; p.x = p.tx = sp.x + Math.cos(pa) * d; p.y = p.ty = sp.y + Math.sin(pa) * d; p.tp++; });
-  for (const p of pois) if (p.kind === 'camp') { spawnEnemy(pick(['husk', 'ram', 'spitter']), p.x, p.y - 50, true); spawnPack(p.x, p.y, 3, 70); }
+  for (const p of pois) if (p.kind === 'camp') spawnCamp(p);
   for (let i = 0; i < 36; i++) for (let k = 0; k < 30; k++) {
     const q = { x: rand(150, S - 150), y: rand(150, S - 150) };
     if (dist(q, sp) < 650 || dist(q, c) < 250) continue; spawnPack(q.x, q.y, randi(3, 5), 90); break;
   }
+}
+// Enemy camps (reworked 2026-12-03): a breakable campfire instead of a guarded fire. It does not fight back; breaking it
+// calls out a big wave (CAMP.wave + CAMP.perChapter x chapter, one of them elite) that charges, plus a pile of loot.
+const CAMP = { wave: 8, perChapter: 2, radius: [80, 190], gold: 8, xp: 6, heart: 0.5 };
+function spawnCamp(o) { const e = spawnEnemy('campfire', o.x, o.y); e.anchor = true; e.camp = true; e.poi = o; return e; }
+function breakCamp(e, by) {
+  e.dead = true; if (e.poi) e.poi.used = true;
+  burst(e.x, e.y, '#ff8a3a', 40, 360, 6); ring(e.x, e.y, 220, '#ff6a2a'); sfx('boom', e); shake(10, e);
+  floatText(e.x, e.y - 60, 'The camp erupts!', '#ffb347', 20);
+  const n = CAMP.wave + CAMP.perChapter * game.chapter;
+  for (let i = 0; i < n; i++) { const a = i * TAU / n + rand(-0.2, 0.2), d = rand(CAMP.radius[0], CAMP.radius[1]);
+    const m = spawnEnemy(i === 0 ? pick(['ram', 'husk']) : packType(), e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, i === 0); m.aggro = true; m.cd = rand(0.4, 1.2); }
+  for (let i = 0; i < CAMP.gold; i++) drop('gold', e.x, e.y, randi(3, 7) + game.chapter);
+  for (let i = 0; i < CAMP.xp; i++) drop('xp', e.x, e.y, 5 + game.chapter * 2);
+  if (Math.random() < CAMP.heart) drop('heart', e.x, e.y, 25);
+  if (by) by.kills++;
 }
 function packType() {
   const r = Math.random(), c = game.chapter;
@@ -2777,6 +2883,7 @@ function shareTether(p, e, d) {
 function killEnemy(e, p) {
   if (e.dead) return;
   if (e.type === 'boss' && e.lives > 1) { bossLoseLife(e); return; } // Meow Meow: nine lives
+  if (e.type === 'campfire') return breakCamp(e, p);
   e.dead = true;
   if (e.noDrop) { burst(e.x, e.y, '#d9c8a0', 14, 220, 4); sfx('die', e); return; } // boss arena objects: no loot, no kill credit, never end the chapter
   if (p) p.kills++;
@@ -3253,7 +3360,7 @@ function updEnemy(e, dt) {
       break;
     }
     case 'boss': { [mx, my] = bossThink(e, dt, p); break; }
-    case 'sapling': case 'orb': case 'vcore': case 'pillar': case 'split': case 'mask': case 'cage': case 'bind': case 'rod': case 'brazier': [mx, my] = summonThink(e, dt, p); break;
+    case 'sapling': case 'orb': case 'vcore': case 'pillar': case 'split': case 'mask': case 'cage': case 'bind': case 'rod': case 'brazier': case 'campfire': [mx, my] = summonThink(e, dt, p); break;
     case 'oldboss': {
       const rage = e.hp < e.maxHp * 0.5;
       if (e.state === 'chase') {
@@ -3396,7 +3503,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v14-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v15-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };
@@ -3914,6 +4021,7 @@ function render() {
     c.globalAlpha = 1;
   }
   for (const q of parts) { c.globalAlpha = clamp(q.life / q.max, 0, 1); c.fillStyle = q.color; c.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); } c.globalAlpha = 1;
+  drawAmbient(c, cam.x, cam.y, VW, VH); // the chapter's weather (boss element)
   if (night > 0.01) {
     const g = c.createRadialGradient(p.x, p.y, 60, p.x, p.y, 520);
     g.addColorStop(0, 'rgba(12,14,48,' + 0.12 * night + ')'); g.addColorStop(1, 'rgba(5,6,26,' + 0.8 * night + ')');
@@ -4398,7 +4506,7 @@ function showProfile(extra) {
     $('pdo').onclick = () => { const p = importProfile($('pcode').value); if (!p) return showProfile('<div id="msg">' + L('That code is not valid.', '代碼無效。') + '</div>'); PROFILE = p; saveMe(); if (!PROFILE.unlocked.includes(net.diff)) setDiff('normal'); showProfile('<div class="wait">' + L('Profile restored.', '已還原檔案。') + '</div>'); };
   };
 }
-const chapterSub = () => 'Chapter ' + game.chapter + (world && world.pal.placeholder ? ' (preview)' : '');
+const chapterSub = () => 'Chapter ' + game.chapter;
 function beginRun(diff) {
   game = newGame(); game.diff = DIFF(diff).id; game.runId = randId(12); night = 0; nextId = 1; net.claims = new Map(); net.rolled = new Set(); genWorld(); hide();
   banner(world.pal.name, 'Day 1 — find the camps, caches and shrines.', 4); sfx('dawn');

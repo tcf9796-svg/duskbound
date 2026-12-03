@@ -139,7 +139,7 @@ function toggleAuto() {
   playSfx('pick');
 }
 const targetable = e => !e.dead && !e.invuln && !['rod', 'pillar', 'brazier'].includes(e.type) && !(e.type === 'boss' && game.boss && game.boss.hidden);
-function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
+function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e) || e.type === 'campfire') continue; /* auto attack never breaks a camp by itself */ const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
 // Fixed sticks: move bottom-left (moveHome), aim bottom-right (aimHome); the rings never move, the knob points from the
 // ring's centre toward the thumb. The action buttons sit on an arc around the aim stick, never under its ring.
 const STICK_R = 52; // stick travel (× touchU)
@@ -201,7 +201,7 @@ function touchInput() {
   if (s && dl > 12) { touch.aimA = Math.atan2(dy, dx); const d = 120 + 280 * clamp(dl / R, 0, 1); aim = { x: p.x + Math.cos(touch.aimA) * d, y: p.y + Math.sin(touch.aimA) * d }; }
   else {
     // not dragging the aim stick: lock on to the nearest enemy, else face the way we are walking
-    let best = null, bd = 460; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } }
+    let best = null, bd = 460; for (const e of enemies) { if (!targetable(e) || e.type === 'campfire') continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } }
     if (best) { touch.aimA = angTo(p, best); aim = { x: best.x, y: best.y }; }
     else { if (mx || my) touch.aimA = Math.atan2(my, mx); aim = { x: p.x + Math.cos(touch.aimA) * 200, y: p.y + Math.sin(touch.aimA) * 200 }; }
   }
@@ -254,7 +254,7 @@ const setDiff = d => { if (!PROFILE.unlocked.includes(d)) return; net.diff = d; 
 // Players counted for scaling: everyone in the session, including disconnected players whose slot is still held.
 const partyN = () => Math.max(1, players.length + (net.mode === 'host' ? net.away.size : 0));
 const partyMul = per => 1 + per * (partyN() - 1);
-const ETN = ['husk', 'spitter', 'ram', 'bloat', 'wisp', 'boss', 'sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier'], STN = ['b_tel', 'b_act', 'b_rec', 'b_hide', 'chase', 'wind', 'rest', 'charge', 'fuse', 'bwind', 'bcharge', 'ring', 'slam'];
+const ETN = ['husk', 'spitter', 'ram', 'bloat', 'wisp', 'boss', 'sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier', 'campfire'], STN = ['b_tel', 'b_act', 'b_rec', 'b_hide', 'chase', 'wind', 'rest', 'charge', 'fuse', 'bwind', 'bcharge', 'ring', 'slam'];
 const DASH_CD = 2.2, ULT_CD = 40;
 
 function newPlayer(pid, hero, name) {
@@ -302,8 +302,8 @@ function makeGround(p) {
   g.fillStyle = p.base; g.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 26; i++) { g.fillStyle = pick(p.spk); g.globalAlpha = 0.35; g.beginPath(); g.ellipse(rand(256), rand(256), rand(10, 34), rand(6, 20), rand(TAU), 0, TAU); g.fill(); }
   g.globalAlpha = 0.8;
-  for (let i = 0; i < 150; i++) { g.strokeStyle = pick(p.spk); g.lineWidth = 1.4; const x = rand(256), y = rand(256); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - rand(3, 7)); g.stroke(); }
-  g.globalAlpha = 1; return ctx.createPattern(c, 'repeat');
+  if (!['earth', 'storm', 'fire'].includes(p.theme)) for (let i = 0; i < 150; i++) { g.strokeStyle = pick(p.spk); g.lineWidth = 1.4; const x = rand(256), y = rand(256); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - rand(3, 7)); g.stroke(); }
+  g.globalAlpha = 1; groundTheme(g, p); return ctx.createPattern(c, 'repeat');
 }
 function clearEntities() { hazards = []; game.arena = null; enemies = []; projs = []; zones = []; pickups = []; parts = []; texts = []; fxs = []; evQ = []; tethers = []; for (const p of players) { p.decoy = null; p.decoyOn = false; } }
 function genWorld() {
@@ -326,11 +326,27 @@ function genWorld() {
     world.obs.push({ x: q.x, y: q.y, r, cr: tree ? rand(13, 17) : r, tree, v: rand(TAU), tone: randi(0, 2) });
   }
   players.forEach((p, i) => { const pa = i * TAU / players.length, d = players.length > 1 ? 45 : 0; p.x = p.tx = sp.x + Math.cos(pa) * d; p.y = p.ty = sp.y + Math.sin(pa) * d; p.tp++; });
-  for (const p of pois) if (p.kind === 'camp') { spawnEnemy(pick(['husk', 'ram', 'spitter']), p.x, p.y - 50, true); spawnPack(p.x, p.y, 3, 70); }
+  for (const p of pois) if (p.kind === 'camp') spawnCamp(p);
   for (let i = 0; i < 36; i++) for (let k = 0; k < 30; k++) {
     const q = { x: rand(150, S - 150), y: rand(150, S - 150) };
     if (dist(q, sp) < 650 || dist(q, c) < 250) continue; spawnPack(q.x, q.y, randi(3, 5), 90); break;
   }
+}
+// Enemy camps (reworked 2026-12-03): a breakable campfire instead of a guarded fire. It does not fight back; breaking it
+// calls out a big wave (CAMP.wave + CAMP.perChapter x chapter, one of them elite) that charges, plus a pile of loot.
+const CAMP = { wave: 8, perChapter: 2, radius: [80, 190], gold: 8, xp: 6, heart: 0.5 };
+function spawnCamp(o) { const e = spawnEnemy('campfire', o.x, o.y); e.anchor = true; e.camp = true; e.poi = o; return e; }
+function breakCamp(e, by) {
+  e.dead = true; if (e.poi) e.poi.used = true;
+  burst(e.x, e.y, '#ff8a3a', 40, 360, 6); ring(e.x, e.y, 220, '#ff6a2a'); sfx('boom', e); shake(10, e);
+  floatText(e.x, e.y - 60, 'The camp erupts!', '#ffb347', 20);
+  const n = CAMP.wave + CAMP.perChapter * game.chapter;
+  for (let i = 0; i < n; i++) { const a = i * TAU / n + rand(-0.2, 0.2), d = rand(CAMP.radius[0], CAMP.radius[1]);
+    const m = spawnEnemy(i === 0 ? pick(['ram', 'husk']) : packType(), e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, i === 0); m.aggro = true; m.cd = rand(0.4, 1.2); }
+  for (let i = 0; i < CAMP.gold; i++) drop('gold', e.x, e.y, randi(3, 7) + game.chapter);
+  for (let i = 0; i < CAMP.xp; i++) drop('xp', e.x, e.y, 5 + game.chapter * 2);
+  if (Math.random() < CAMP.heart) drop('heart', e.x, e.y, 25);
+  if (by) by.kills++;
 }
 function packType() {
   const r = Math.random(), c = game.chapter;
@@ -434,6 +450,7 @@ function shareTether(p, e, d) {
 function killEnemy(e, p) {
   if (e.dead) return;
   if (e.type === 'boss' && e.lives > 1) { bossLoseLife(e); return; } // Meow Meow: nine lives
+  if (e.type === 'campfire') return breakCamp(e, p);
   e.dead = true;
   if (e.noDrop) { burst(e.x, e.y, '#d9c8a0', 14, 220, 4); sfx('die', e); return; } // boss arena objects: no loot, no kill credit, never end the chapter
   if (p) p.kills++;
@@ -910,7 +927,7 @@ function updEnemy(e, dt) {
       break;
     }
     case 'boss': { [mx, my] = bossThink(e, dt, p); break; }
-    case 'sapling': case 'orb': case 'vcore': case 'pillar': case 'split': case 'mask': case 'cage': case 'bind': case 'rod': case 'brazier': [mx, my] = summonThink(e, dt, p); break;
+    case 'sapling': case 'orb': case 'vcore': case 'pillar': case 'split': case 'mask': case 'cage': case 'bind': case 'rod': case 'brazier': case 'campfire': [mx, my] = summonThink(e, dt, p); break;
     case 'oldboss': {
       const rage = e.hp < e.maxHp * 0.5;
       if (e.state === 'chase') {
@@ -1053,7 +1070,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v14-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v15-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };
@@ -1571,6 +1588,7 @@ function render() {
     c.globalAlpha = 1;
   }
   for (const q of parts) { c.globalAlpha = clamp(q.life / q.max, 0, 1); c.fillStyle = q.color; c.fillRect(q.x - q.size / 2, q.y - q.size / 2, q.size, q.size); } c.globalAlpha = 1;
+  drawAmbient(c, cam.x, cam.y, VW, VH); // the chapter's weather (boss element)
   if (night > 0.01) {
     const g = c.createRadialGradient(p.x, p.y, 60, p.x, p.y, 520);
     g.addColorStop(0, 'rgba(12,14,48,' + 0.12 * night + ')'); g.addColorStop(1, 'rgba(5,6,26,' + 0.8 * night + ')');
@@ -2055,7 +2073,7 @@ function showProfile(extra) {
     $('pdo').onclick = () => { const p = importProfile($('pcode').value); if (!p) return showProfile('<div id="msg">' + L('That code is not valid.', '代碼無效。') + '</div>'); PROFILE = p; saveMe(); if (!PROFILE.unlocked.includes(net.diff)) setDiff('normal'); showProfile('<div class="wait">' + L('Profile restored.', '已還原檔案。') + '</div>'); };
   };
 }
-const chapterSub = () => 'Chapter ' + game.chapter + (world && world.pal.placeholder ? ' (preview)' : '');
+const chapterSub = () => 'Chapter ' + game.chapter;
 function beginRun(diff) {
   game = newGame(); game.diff = DIFF(diff).id; game.runId = randId(12); night = 0; nextId = 1; net.claims = new Map(); net.rolled = new Set(); genWorld(); hide();
   banner(world.pal.name, 'Day 1 — find the camps, caches and shrines.', 4); sfx('dawn');
