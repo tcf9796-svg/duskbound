@@ -53,6 +53,7 @@ node tests/e2e/meow.test.js
 node tests/e2e/home.test.js
 node tests/e2e/voicehud.test.js
 node tests/e2e/weapons.test.js
+node tests/e2e/damage.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -88,7 +89,7 @@ page by republishing `dist/artifact.html` to the URL above.
   host only lets a guest play a hero their profile owns. Rowan and Lumen cast a second skill from the dash slot.
 - The boss is unsealed early by standing in the altar ring for `UNSEAL_TIME` (5 s, `data.js`), not by pressing F;
   any living player counts, the host keeps the time, progress drains when the ring is empty.
-- Network messages changed: `PEER_PREFIX` is `duskbound-v13-`. Bump it whenever messages change.
+- Network messages changed: `PEER_PREFIX` is `duskbound-v14-`. Bump it whenever messages change.
 - Work happens on a branch, then a pull request into `main`. Pull before starting, so PC and phone sessions don't
   drift apart again.
 - Online profiles merge, never overwrite (`mergeProfiles`); sign-in is email + password with no email
@@ -117,6 +118,9 @@ page by republishing `dist/artifact.html` to the URL above.
   capped by difficulty (Normal purple, Nightmare yellow, Hell red, Inferno orange), chance by chapter (30–50 %, Chapter 6
   sure). It rides on the chapter claim (rarity + `w:` item: saved, merged, never rerolled); a higher tier auto-equips.
 - The lobby has no Voice button (removed 2026-12-01); voice settings are in game (🎙 / 🔊 row, pause screen).
+- Damage summary (decided 2026-12-03): the chapter end screen shows each player's damage this chapter (with share and party
+  total in co-op) and this run; host counts it (`dealt()`: hits without overkill, poison to whoever applied it), sends it in
+  snapshots (`dmc` / `dmr`); `nextChapter` resets the chapter count.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.
