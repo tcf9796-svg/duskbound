@@ -20,7 +20,7 @@ const { launch, checker } = require('./harness');
   ok(r.w.includes('ancientoak') && r.eq === 'ancientoak', 'Inferno: the orange Ancient Oak Aegis');
   ok(await A.evaluate(() => { const n = PROFILE.weapons.length; game.runId = 'wt40.1'; game.chapter = 4; chapterComplete(); return PROFILE.weapons.length === n; }), 'the same chapter claim never rolls again');
   await A.evaluate(() => { game.over = 'win'; game.rewards = [{ id: 1, name: 'Ann', rarity: 'orange', item: 'w:ancientoak', ct: 1 }]; showEnd(); });
-  ok(await A.evaluate(() => /Boss drops/.test(overlay.textContent) && /Orange/.test(overlay.textContent)), 'end screen lists the drop');
+  ok(await A.evaluate(() => /Ancient Oak Aegis/.test(overlay.querySelector('.rtab').textContent) && overlay.querySelector('.rtab .rw').style.color !== ''), 'end screen lists the drop');
   await A.evaluate(() => { showMenu(); selectHero('rowan'); startSolo(); });
   ok(await A.evaluate(() => me.weapon === 'ancientoak' && me.maxHp >= HEROES.rowan.hp + 60 && me.armor >= 0.12), 'next run: the orange weapon’s effects apply');
   await A.evaluate(() => { setLang('zh'); showProfile(); });

@@ -118,8 +118,9 @@ page by republishing `dist/artifact.html` to the URL above.
   capped by difficulty (Normal purple, Nightmare yellow, Hell red, Inferno orange), chance by chapter (30–50 %, Chapter 6
   sure). It rides on the chapter claim (rarity + `w:` item: saved, merged, never rerolled); a higher tier auto-equips.
 - The lobby has no Voice button (removed 2026-12-01); voice settings are in game (🎙 / 🔊 row, pause screen).
-- Damage summary (decided 2026-12-03): the chapter end screen shows each player's damage this chapter (with share and party
-  total in co-op) and this run; host counts it (`dealt()`: hits without overkill, poison to whoever applied it), sends it in
+- Damage summary / chapter report (decided 2026-12-03): the end screen is one gold card table (`chapterReport()`): per
+  player portrait, hero, level, slain, damage this chapter (share bar + % in co-op), this run, drop / talent pick; party
+  total row in co-op; chapter talents as the card footer; host counts it (`dealt()`: hits without overkill, poison to whoever applied it), sends it in
   snapshots (`dmc` / `dmr`); `nextChapter` resets the chapter count.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.

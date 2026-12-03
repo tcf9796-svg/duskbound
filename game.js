@@ -2123,13 +2123,9 @@ function chooseTalent(i) {
 }
 function showEnd() {
   if (!me) return;
-  const fmt = n => Math.round(n || 0).toLocaleString('en-US'), tot = players.reduce((a, p) => a + (p.dmgCh || 0), 0), co = players.length > 1;
-  const st = '<div class="stats">' + players.map(p => esc(p.name) + ' — ' + T(HEROES[p.hero].name) + ' · ' + L('Lv ', '等級 ') + p.level + ' · ' + L(p.kills + ' slain', '擊殺 ' + p.kills) +
-    '<br><span class="dmgline">⚔ ' + L('Damage this chapter', '本章傷害') + ' <b>' + fmt(p.dmgCh) + '</b>' + (co && tot ? ' (' + Math.round(100 * (p.dmgCh || 0) / tot) + '%)' : '') + ' · ' + L('this run', '本局') + ' ' + fmt(p.dmgRun) + '</span>').join('<br>') +
-    (co ? '<br><span class="dmgline">⚔ ' + L('Party damage this chapter', '隊伍本章總傷害') + ' <b>' + fmt(tot) + '</b></span>' : '') + '<br>' + T('Chapter ' + game.chapter) + '</div>';
-  const rws = game.rewards && (CHAPTER_REWARDS.roll ? game.rewards : game.rewards.filter(r => r.ct || r.item));
-  const rw = rws && rws.length ? '<div class="stats"><b>' + (CHAPTER_REWARDS.roll ? L('Chapter reward', '章節獎勵') : rws.some(r => r.item) ? L('Boss drops · chapter talent', '首領掉落 · 章節天賦') : L('Chapter talent', '章節天賦')) + '</b><br>' + rws.map(r => esc(r.name) + ' — ' + (r.rarity ? '<span style="color:' + RARITY_COLORS[r.rarity] + '">' + T(RARITY_NAMES[r.rarity]) + '</span> · ' + esc(T(itemLabel(r.item))) : CHAPTER_REWARDS.roll ? L('No reward', '沒有獎勵') : '') + (r.ct ? (r.rarity || CHAPTER_REWARDS.roll ? ' · ' : '') + '<b>' + L('choose a hero talent next chapter', '下一章選擇英雄天賦') + '</b>' : '')).join('<br>') + '</div>' : '';
-  const bl = game.over === 'win' ? buildHtml(me) : '';
+  const st = chapterReport();
+  const rw = '';
+  const bl = ''; // chapter talents now sit inside the report card
   const guest = net.mode === 'client', wait = '<div class="wait">' + L('Waiting for the host…', '等待房主…') + '</div><button id="leave" class="ghost">' + L('Leave party', '離開隊伍') + '</button>';
   if (game.over === 'dead') show('<h2>' + L('The dusk takes you', '你被暮色吞沒') + '</h2><div class="sub">' + L('The wood closes over another lantern.', '森林又吞沒了一盞燈火。') + '</div>' + st + rw + (guest ? wait : '<button id="again">' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Try again', '再試一次')) + '</button>'), true);
   else if (game.over === 'win') show('<h2>' + L(bossCfg(game.chapter).name + ' falls', T(bossCfg(game.chapter).name) + '倒下了') + '</h2><div class="sub">' + L('The path runs deeper. ' + PAL[game.chapter % PAL.length].name + ' awaits — and ' + bossCfg(game.chapter + 1).name + ', who is stronger still.', '道路通往更深處。' + T(PAL[game.chapter % PAL.length].name) + '在等著你，還有更加強大的' + T(bossCfg(game.chapter + 1).name) + '。') + '</div>' + st + rw + bl + (guest ? wait : '<button id="next">' + L('Press on', '繼續前進') + '</button>'), true);
@@ -2138,11 +2134,32 @@ function showEnd() {
     show('<h1>' + L('DAWN', '黎明') + '</h1><div class="sub">' + L('Nezha lowers his spear: the divine trial is won. For the first time in an age, morning comes and stays.', '哪吒放下火尖槍：神之試煉已經通過。漫長歲月以來，晨光第一次降臨並且留了下來。') + '</div>' + st + rw +
       (paws ? '<div class="sub paws">🐾 ' + L('…but small pawprints lead off into the last of the night.', '……但一串小小的貓掌印，正走向殘留的夜色。') + ' 🐾</div>' : '') +
       (guest ? wait : '<div class="row">' + (paws ? '<button id="paws">' + L('Follow the pawprints', '追隨貓掌印') + '</button>' : '') + '<button id="again"' + (paws ? ' class="ghost"' : '') + '>' + (net.mode === 'host' ? L('Back to the lobby', '回到大廳') : L('Play again', '再玩一次')) + '</button></div>')); }
+  drawReportPortraits(); overlay.classList.add('endov');
   if ($('again')) $('again').onclick = endRun;
   if ($('next')) $('next').onclick = nextChapter;
   if ($('paws')) $('paws').onclick = nextChapter; // hidden Chapter 6: Meow Meow
   if ($('leave')) $('leave').onclick = () => { leaveNet(); showMenu(); };
 }
+// The chapter report: one tidy table, a row per player (portrait, hero, level, slain, damage this chapter with its share,
+// damage this run, boss drop / talent pick), and the party total in co-op.
+function chapterReport() {
+  const fmt = n => Math.round(n || 0).toLocaleString('en-US'), tot = players.reduce((a, p) => a + (p.dmgCh || 0), 0), co = players.length > 1;
+  const best = Math.max(1, ...players.map(p => p.dmgCh || 0)), rw = id => (game.rewards || []).find(r => r.id === id);
+  const head = (game.chapter > CHAPTERS ? T('Hidden chapter') : T('Chapter ' + game.chapter)) + ' · ' + T(DIFF(game.diff).name);
+  let h = '<section class="pcard report"><div class="phead"><span class="ptl">📜 ' + L('Chapter report', '章節報告') + '</span><span class="rsub">' + head + '</span></div>' +
+    '<table class="rtab"><thead><tr><th>' + L('Player', '玩家') + '</th><th>' + L('Lv', '等級') + '</th><th>' + L('Slain', '擊殺') + '</th><th class="rd">' + L('Damage this chapter', '本章傷害') + '</th><th>' + L('This run', '本局') + '</th><th>' + L('Rewards', '獎勵') + '</th></tr></thead><tbody>';
+  for (const p of players) {
+    const r = rw(p.id), share = co && tot ? Math.round(100 * (p.dmgCh || 0) / tot) : null;
+    const prize = (r && r.rarity ? '<span class="rw" style="color:' + RARITY_COLORS[r.rarity] + ';border-color:' + RARITY_COLORS[r.rarity] + '">' + esc(T(r.item && r.item.startsWith('w:') && WEAPONS[r.item.slice(2)] ? WEAPONS[r.item.slice(2)].name : itemLabel(r.item))) + '</span>' : '') +
+      (r && r.ct ? '<span class="rw ct">✦ ' + L('Talent pick', '天賦選擇') + '</span>' : '') || '<span class="none">—</span>';
+    h += '<tr' + (p === me ? ' class="me"' : '') + '><td><div class="rp"><canvas width="34" height="34" data-p="' + p.hero + '"></canvas><span><b>' + esc(p.name) + '</b><i style="color:' + HEROES[p.hero].color + '">' + T(HEROES[p.hero].name) + '</i></span></div></td>' +
+      '<td>' + p.level + '</td><td>' + p.kills + '</td><td class="rd"><span class="dmg">' + fmt(p.dmgCh) + '</span>' + (share !== null ? ' <span class="pct">' + share + '%</span>' : '') +
+      '<span class="sbar"><span style="width:' + Math.round(100 * (p.dmgCh || 0) / best) + '%;background:' + HEROES[p.hero].color + '"></span></span></td><td class="rn">' + fmt(p.dmgRun) + '</td><td class="rr">' + prize + '</td></tr>';
+  }
+  if (co) h += '<tr class="tot"><td>' + L('Party total', '隊伍合計') + '</td><td></td><td>' + players.reduce((a, p) => a + p.kills, 0) + '</td><td class="rd"><span class="dmg">' + fmt(tot) + '</span></td><td class="rn">' + fmt(players.reduce((a, p) => a + (p.dmgRun || 0), 0)) + '</td><td></td></tr>';
+  return h + '</tbody></table>' + (game.over === 'win' ? buildHtml(me) : '') + '</section>';
+}
+function drawReportPortraits() { overlay.querySelectorAll('.rtab canvas[data-p]').forEach(cn => drawHero(cn.getContext('2d'), cn.dataset.p, 17, 25, -0.5, 0, { scale: 0.72 })); }
 function endRun() {
   if (net.mode === 'host') { net.away.clear(); game.state = 'lobby'; game.over = null; me = null; players = []; for (const c of net.conns) c.inGame = false; sendLobby(); showLobby(); }
   else showMenu();
