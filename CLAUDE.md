@@ -55,6 +55,7 @@ node tests/e2e/voicehud.test.js
 node tests/e2e/weapons.test.js
 node tests/e2e/damage.test.js
 node tests/e2e/levels.test.js
+node tests/e2e/camps.test.js
 node tests/e2e/update.test.js          # auto-update of a cached index.html (no build needed)
 ```
 
@@ -90,7 +91,7 @@ page by republishing `dist/artifact.html` to the URL above.
   host only lets a guest play a hero their profile owns. Rowan and Lumen cast a second skill from the dash slot.
 - The boss is unsealed early by standing in the altar ring for `UNSEAL_TIME` (5 s, `data.js`), not by pressing F;
   any living player counts, the host keeps the time, progress drains when the ring is empty.
-- Network messages changed: `PEER_PREFIX` is `duskbound-v14-`. Bump it whenever messages change.
+- Network messages changed: `PEER_PREFIX` is `duskbound-v15-`. Bump it whenever messages change.
 - Work happens on a branch, then a pull request into `main`. Pull before starting, so PC and phone sessions don't
   drift apart again.
 - Online profiles merge, never overwrite (`mergeProfiles`); sign-in is email + password with no email
@@ -129,6 +130,9 @@ page by republishing `dist/artifact.html` to the URL above.
   `UPGRADES[k].per` each, at most `max` points; Reset is free). `prof.pts` is the truth, `prof.upgrades` the derived
   amounts (loadouts unchanged). Older profiles: upgrade amounts became points, past clears became experience. Merge:
   experience replays with rewards (higher kept), points take the higher per attribute, then `fitPoints`.
+- Enemy camps (decided 2026-12-03, `CAMP` in `game.js`): each camp is a breakable `campfire` enemy (no attacks, never moves,
+  skipped by auto attack and touch lock-on, no guards waiting). Breaking it spawns 8 + 2 × chapter monsters around it
+  (one elite, all charging) and drops gold / XP / maybe a heart; the camp POI shows ashes.
 - Co-op pause: any player pauses the whole party (P / Esc / II) and anyone resumes; the host stops simulating and
   sends who paused (`pz` in snapshots); guests freeze. Solo pause is unchanged.
 - Every user-facing string needs a Traditional Chinese version.

@@ -336,7 +336,9 @@ const ET = {
   // boss arena objects (bosses.js): health and damage are set when they appear
   sapling: { r: 14, hp: 1, spd: 0, dmg: 0, xp: 0 }, orb: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }, vcore: { r: 16, hp: 1, spd: 0, dmg: 0, xp: 0 },
   pillar: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }, split: { r: 26, hp: 1, spd: 110, dmg: 0, xp: 0 }, mask: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 },
-  cage: { r: 24, hp: 1, spd: 0, dmg: 0, xp: 0 }, bind: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 }, rod: { r: 10, hp: 1, spd: 0, dmg: 0, xp: 0 }, brazier: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }
+  cage: { r: 24, hp: 1, spd: 0, dmg: 0, xp: 0 }, bind: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 }, rod: { r: 10, hp: 1, spd: 0, dmg: 0, xp: 0 }, brazier: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 },
+  // enemy camps: a breakable campfire; breaking it calls out a big wave (CAMP in game.js)
+  campfire: { r: 24, hp: 160, spd: 0, dmg: 0, xp: 0 }
 };
 const TALENTS = [
   { id: 'keen', name: 'Keen Edge', desc: '+15% damage.', max: 5, f: p => p.dmgMul += 0.15 },
@@ -655,7 +657,7 @@ const ZH = {
   // difficulties, rarities, weapons, upgrades
   'Normal': '普通', 'Nightmare': '夢魘', 'Hell': '地獄', 'Inferno': '煉獄',
   'Green': '綠色', 'Blue': '藍色', 'Purple': '紫色', 'Yellow': '黃色', 'Red': '紅色',
-  'Thornmaul': '荊棘巨槌', 'Orange': '橙色', 'Weapon upgrade!': '武器升級！',
+  'Thornmaul': '荊棘巨槌', 'Orange': '橙色', 'The camp erupts!': '營地爆發了！', 'Weapon upgrade!': '武器升級！',
   'Worldroot Maul': '世界根巨槌', 'Dawnbrand Lantern': '曙光燈籠', 'Nightsilk Twinblades': '夜絲雙刃', 'Barkhide Shield': '樹皮盾', 'Thornguard': '荊棘護衛', 'Heartwood Bulwark': '心木壁壘', 'Ancient Oak Aegis': '古橡神盾',
   'Shard Knives': '碎鏡飛刀', 'Prism Blade': '稜鏡之刃', 'Mirrorfang': '鏡牙', 'Kaleidoscope Edge': '萬花鏡刃', 'Emberglass Lamp': '餘燼玻璃燈', 'Kinlight Censer': '親光香爐', 'Star-Bound Lantern': '星縛燈籠', 'Aurora Lantern': '極光燈籠',
   '+35% damage, +12% critical chance, sweep reach +30%': '傷害 +35%，暴擊率 +12%，橫掃範圍 +30%', '+30% damage, +1 cinder bolt, bolts pierce +1 enemy': '傷害 +30%，每次施放 +1 發燼火彈，燼火彈多穿透 1 名敵人',
@@ -1314,9 +1316,10 @@ function drawPoi(o) {
       c.fillStyle = '#7a3f3f'; c.beginPath(); c.moveTo(-26, -8); c.lineTo(0, -40); c.lineTo(26, -8); c.fill(); c.fillStyle = '#f3d48a'; c.beginPath(); c.moveTo(-9, -8); c.lineTo(0, -29); c.lineTo(9, -8); c.fill();
       c.fillStyle = '#4a3020'; c.fillRect(-22, -8, 44, 18); circ(c, 0, -14, 6, '#2a2233'); c.fillStyle = '#ffe07a'; c.fillRect(-3, -15, 2, 2); c.fillRect(1, -15, 2, 2);
       break;
-    case 'camp':
-      c.strokeStyle = '#4a3020'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-12, 8); c.lineTo(12, 0); c.moveTo(12, 8); c.lineTo(-12, 0); c.stroke();
-      c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-8, 2); c.quadraticCurveTo(0, -26 - Math.sin(t * 9) * 5, 8, 2); c.fill(); c.fillStyle = '#ffe07a'; c.beginPath(); c.moveTo(-4, 2); c.quadraticCurveTo(0, -14 - Math.sin(t * 11) * 3, 4, 2); c.fill();
+    case 'camp': // the standing campfire is an enemy (drawSummon); the POI shows the ashes once it is broken
+      if (!o.used) break;
+      c.strokeStyle = '#2a2018'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-14, 10); c.lineTo(14, 2); c.moveTo(14, 10); c.lineTo(-14, 2); c.stroke();
+      ell(c, 0, 8, 18, 6, 'rgba(60,55,60,.6)'); if (Math.random() < 0.08) parts.push({ x: o.x + rand(-6, 6), y: o.y, vx: rand(-6, 6), vy: -rand(15, 30), life: 1.6, max: 1.6, color: 'rgba(160,160,170,.5)', size: 4 });
       break;
   }
   c.restore();
@@ -1912,7 +1915,7 @@ function drawHazards(c) {
     c.restore();
   }
 }
-const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier']);
+const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier', 'campfire']);
 // Boss art: original, drawn in code, one design per chapter. (Placeholder-quality: simple shapes, no sprites yet.)
 function drawBossBody(c, e) {
   const C = bossCfg(game.chapter), t = game.t + (e.ph || 0), P2 = game.boss && game.boss.phase >= 2, P3 = game.boss && game.boss.phase === 3, fl = e.dir || 1, s = e.r / 50;
@@ -2010,6 +2013,15 @@ function drawSummon(c, e) {
     case 'cage': { c.strokeStyle = '#7a5a36'; c.lineWidth = 5; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; c.beginPath(); c.moveTo(Math.cos(a) * 26, Math.sin(a) * 12 + 14); c.quadraticCurveTo(Math.cos(a) * 34, -10, 0, -34); c.stroke(); } c.fillStyle = '#ffd27a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center'; c.fillText(T('BREAK!'), 0, -40); break; }
     case 'bind': { c.strokeStyle = '#e0312a'; c.lineWidth = 4; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(0, -4 + i * 8, 24, 7, 0, 0, TAU); c.stroke(); } c.fillStyle = '#ffd27a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center'; c.fillText(T('BREAK!'), 0, -24); break; }
     case 'rod': ell(c, 0, 14, 16, 6, 'rgba(0,0,0,.35)'); c.fillStyle = '#5a5f73'; c.fillRect(-6, -60, 12, 74); c.fillStyle = '#c9b2ff'; circ(c, 0, -64, 8, '#c9b2ff'); c.strokeStyle = 'rgba(201,178,255,.35)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 90, 0, TAU); c.stroke(); c.setLineDash([]); break;
+    case 'campfire': { // enemy camp: stone ring, crossed logs, a tall fire; cracks show as it is hurt
+      const f = e.hp / (e.maxHp || 1);
+      ell(c, 0, 14, 30, 10, 'rgba(0,0,0,.35)'); for (let i = 0; i < 9; i++) { const a = i * TAU / 9; ell(c, Math.cos(a) * 24, 8 + Math.sin(a) * 9, 6, 4.5, i % 2 ? '#6e6a76' : '#827d8c'); }
+      c.strokeStyle = '#4a3020'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-15, 12); c.lineTo(15, 2); c.moveTo(15, 12); c.lineTo(-15, 2); c.moveTo(0, 14); c.lineTo(0, 0); c.stroke();
+      const h = 30 + 10 * f + Math.sin(t * 9) * 5; c.fillStyle = '#ff6a2a'; c.beginPath(); c.moveTo(-12, 6); c.quadraticCurveTo(-6, -h * 0.6, 0, -h); c.quadraticCurveTo(6, -h * 0.6, 12, 6); c.fill();
+      c.fillStyle = '#ffb347'; c.beginPath(); c.moveTo(-7, 6); c.quadraticCurveTo(0, -h * 0.7, 7, 6); c.fill(); c.fillStyle = '#fff2a8'; c.beginPath(); c.moveTo(-3, 6); c.quadraticCurveTo(0, -h * 0.35, 3, 6); c.fill();
+      if (f < 0.66) { c.strokeStyle = 'rgba(30,10,0,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, 4); c.lineTo(-4, 9); c.lineTo(-8, 13); if (f < 0.33) { c.moveTo(8, 3); c.lineTo(3, 8); c.lineTo(9, 12); } c.stroke(); }
+      if (Math.random() < 0.3) parts.push({ x: e.x + rand(-8, 8), y: e.y - h * 0.6, vx: rand(-10, 10), vy: -rand(30, 60), life: 0.8, max: 0.8, color: '#ffb347', size: 2.5 });
+      break; }
     case 'brazier': ell(c, 0, 14, 20, 7, 'rgba(0,0,0,.35)'); c.fillStyle = '#6b6560'; rr(c, -18, -10, 36, 24, 5); c.fill(); if (e.state !== 'rest') { c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-12, -10); c.quadraticCurveTo(0, -42 - Math.sin(t * 9) * 6, 12, -10); c.fill(); c.fillStyle = '#ffe07a'; c.beginPath(); c.moveTo(-6, -10); c.quadraticCurveTo(0, -26, 6, -10); c.fill(); } break;
   }
   if (e.flash > 0) { c.globalAlpha = 0.5; circ(c, 0, -4, 18, '#fff'); c.globalAlpha = 1; }
@@ -2495,7 +2507,7 @@ function toggleAuto() {
   playSfx('pick');
 }
 const targetable = e => !e.dead && !e.invuln && !['rod', 'pillar', 'brazier'].includes(e.type) && !(e.type === 'boss' && game.boss && game.boss.hidden);
-function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
+function autoTarget(p) { let best = null, bd = AUTO_RANGE; for (const e of enemies) { if (!targetable(e) || e.type === 'campfire') continue; /* auto attack never breaks a camp by itself */ const d = dist(e, p); if (d < bd) { bd = d; best = e; } } return best; }
 // Fixed sticks: move bottom-left (moveHome), aim bottom-right (aimHome); the rings never move, the knob points from the
 // ring's centre toward the thumb. The action buttons sit on an arc around the aim stick, never under its ring.
 const STICK_R = 52; // stick travel (× touchU)
@@ -2557,7 +2569,7 @@ function touchInput() {
   if (s && dl > 12) { touch.aimA = Math.atan2(dy, dx); const d = 120 + 280 * clamp(dl / R, 0, 1); aim = { x: p.x + Math.cos(touch.aimA) * d, y: p.y + Math.sin(touch.aimA) * d }; }
   else {
     // not dragging the aim stick: lock on to the nearest enemy, else face the way we are walking
-    let best = null, bd = 460; for (const e of enemies) { if (!targetable(e)) continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } }
+    let best = null, bd = 460; for (const e of enemies) { if (!targetable(e) || e.type === 'campfire') continue; const d = dist(e, p); if (d < bd) { bd = d; best = e; } }
     if (best) { touch.aimA = angTo(p, best); aim = { x: best.x, y: best.y }; }
     else { if (mx || my) touch.aimA = Math.atan2(my, mx); aim = { x: p.x + Math.cos(touch.aimA) * 200, y: p.y + Math.sin(touch.aimA) * 200 }; }
   }
@@ -2610,7 +2622,7 @@ const setDiff = d => { if (!PROFILE.unlocked.includes(d)) return; net.diff = d; 
 // Players counted for scaling: everyone in the session, including disconnected players whose slot is still held.
 const partyN = () => Math.max(1, players.length + (net.mode === 'host' ? net.away.size : 0));
 const partyMul = per => 1 + per * (partyN() - 1);
-const ETN = ['husk', 'spitter', 'ram', 'bloat', 'wisp', 'boss', 'sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier'], STN = ['b_tel', 'b_act', 'b_rec', 'b_hide', 'chase', 'wind', 'rest', 'charge', 'fuse', 'bwind', 'bcharge', 'ring', 'slam'];
+const ETN = ['husk', 'spitter', 'ram', 'bloat', 'wisp', 'boss', 'sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier', 'campfire'], STN = ['b_tel', 'b_act', 'b_rec', 'b_hide', 'chase', 'wind', 'rest', 'charge', 'fuse', 'bwind', 'bcharge', 'ring', 'slam'];
 const DASH_CD = 2.2, ULT_CD = 40;
 
 function newPlayer(pid, hero, name) {
@@ -2682,11 +2694,27 @@ function genWorld() {
     world.obs.push({ x: q.x, y: q.y, r, cr: tree ? rand(13, 17) : r, tree, v: rand(TAU), tone: randi(0, 2) });
   }
   players.forEach((p, i) => { const pa = i * TAU / players.length, d = players.length > 1 ? 45 : 0; p.x = p.tx = sp.x + Math.cos(pa) * d; p.y = p.ty = sp.y + Math.sin(pa) * d; p.tp++; });
-  for (const p of pois) if (p.kind === 'camp') { spawnEnemy(pick(['husk', 'ram', 'spitter']), p.x, p.y - 50, true); spawnPack(p.x, p.y, 3, 70); }
+  for (const p of pois) if (p.kind === 'camp') spawnCamp(p);
   for (let i = 0; i < 36; i++) for (let k = 0; k < 30; k++) {
     const q = { x: rand(150, S - 150), y: rand(150, S - 150) };
     if (dist(q, sp) < 650 || dist(q, c) < 250) continue; spawnPack(q.x, q.y, randi(3, 5), 90); break;
   }
+}
+// Enemy camps (reworked 2026-12-03): a breakable campfire instead of a guarded fire. It does not fight back; breaking it
+// calls out a big wave (CAMP.wave + CAMP.perChapter x chapter, one of them elite) that charges, plus a pile of loot.
+const CAMP = { wave: 8, perChapter: 2, radius: [80, 190], gold: 8, xp: 6, heart: 0.5 };
+function spawnCamp(o) { const e = spawnEnemy('campfire', o.x, o.y); e.anchor = true; e.camp = true; e.poi = o; return e; }
+function breakCamp(e, by) {
+  e.dead = true; if (e.poi) e.poi.used = true;
+  burst(e.x, e.y, '#ff8a3a', 40, 360, 6); ring(e.x, e.y, 220, '#ff6a2a'); sfx('boom', e); shake(10, e);
+  floatText(e.x, e.y - 60, 'The camp erupts!', '#ffb347', 20);
+  const n = CAMP.wave + CAMP.perChapter * game.chapter;
+  for (let i = 0; i < n; i++) { const a = i * TAU / n + rand(-0.2, 0.2), d = rand(CAMP.radius[0], CAMP.radius[1]);
+    const m = spawnEnemy(i === 0 ? pick(['ram', 'husk']) : packType(), e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, i === 0); m.aggro = true; m.cd = rand(0.4, 1.2); }
+  for (let i = 0; i < CAMP.gold; i++) drop('gold', e.x, e.y, randi(3, 7) + game.chapter);
+  for (let i = 0; i < CAMP.xp; i++) drop('xp', e.x, e.y, 5 + game.chapter * 2);
+  if (Math.random() < CAMP.heart) drop('heart', e.x, e.y, 25);
+  if (by) by.kills++;
 }
 function packType() {
   const r = Math.random(), c = game.chapter;
@@ -2790,6 +2818,7 @@ function shareTether(p, e, d) {
 function killEnemy(e, p) {
   if (e.dead) return;
   if (e.type === 'boss' && e.lives > 1) { bossLoseLife(e); return; } // Meow Meow: nine lives
+  if (e.type === 'campfire') return breakCamp(e, p);
   e.dead = true;
   if (e.noDrop) { burst(e.x, e.y, '#d9c8a0', 14, 220, 4); sfx('die', e); return; } // boss arena objects: no loot, no kill credit, never end the chapter
   if (p) p.kills++;
@@ -3266,7 +3295,7 @@ function updEnemy(e, dt) {
       break;
     }
     case 'boss': { [mx, my] = bossThink(e, dt, p); break; }
-    case 'sapling': case 'orb': case 'vcore': case 'pillar': case 'split': case 'mask': case 'cage': case 'bind': case 'rod': case 'brazier': [mx, my] = summonThink(e, dt, p); break;
+    case 'sapling': case 'orb': case 'vcore': case 'pillar': case 'split': case 'mask': case 'cage': case 'bind': case 'rod': case 'brazier': case 'campfire': [mx, my] = summonThink(e, dt, p); break;
     case 'oldboss': {
       const rage = e.hp < e.maxHp * 0.5;
       if (e.state === 'chase') {
@@ -3409,7 +3438,7 @@ function expireAway() {
 }
 
 // ---------- netcode ----------
-const PEER_PREFIX = 'duskbound-v14-'; // bump whenever messages change, so mismatched versions never meet
+const PEER_PREFIX = 'duskbound-v15-'; // bump whenever messages change, so mismatched versions never meet
 const noNetMsg = () => window.DUSK_NO_NET ? 'Online co-op is not available on this page. Solo works here; for co-op, open the downloaded duskbound.html file or a copy on your own website.' : 'Online play needs an internet connection (the networking library did not load).';
 function wrapConn(c) {
   const w = { peerId: c.peer, send: d => { try { c.send(d); } catch (e) { } }, onData: null, onClose: null, close: () => { try { c.close(); } catch (e) { } } };

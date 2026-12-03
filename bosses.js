@@ -380,7 +380,7 @@ function drawHazards(c) {
     c.restore();
   }
 }
-const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier']);
+const SUMMONS = new Set(['sapling', 'orb', 'vcore', 'pillar', 'split', 'mask', 'cage', 'bind', 'rod', 'brazier', 'campfire']);
 // Boss art: original, drawn in code, one design per chapter. (Placeholder-quality: simple shapes, no sprites yet.)
 function drawBossBody(c, e) {
   const C = bossCfg(game.chapter), t = game.t + (e.ph || 0), P2 = game.boss && game.boss.phase >= 2, P3 = game.boss && game.boss.phase === 3, fl = e.dir || 1, s = e.r / 50;
@@ -478,6 +478,15 @@ function drawSummon(c, e) {
     case 'cage': { c.strokeStyle = '#7a5a36'; c.lineWidth = 5; for (let i = 0; i < 6; i++) { const a = i * TAU / 6; c.beginPath(); c.moveTo(Math.cos(a) * 26, Math.sin(a) * 12 + 14); c.quadraticCurveTo(Math.cos(a) * 34, -10, 0, -34); c.stroke(); } c.fillStyle = '#ffd27a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center'; c.fillText(T('BREAK!'), 0, -40); break; }
     case 'bind': { c.strokeStyle = '#e0312a'; c.lineWidth = 4; for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(0, -4 + i * 8, 24, 7, 0, 0, TAU); c.stroke(); } c.fillStyle = '#ffd27a'; c.font = 'bold 12px Georgia'; c.textAlign = 'center'; c.fillText(T('BREAK!'), 0, -24); break; }
     case 'rod': ell(c, 0, 14, 16, 6, 'rgba(0,0,0,.35)'); c.fillStyle = '#5a5f73'; c.fillRect(-6, -60, 12, 74); c.fillStyle = '#c9b2ff'; circ(c, 0, -64, 8, '#c9b2ff'); c.strokeStyle = 'rgba(201,178,255,.35)'; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 90, 0, TAU); c.stroke(); c.setLineDash([]); break;
+    case 'campfire': { // enemy camp: stone ring, crossed logs, a tall fire; cracks show as it is hurt
+      const f = e.hp / (e.maxHp || 1);
+      ell(c, 0, 14, 30, 10, 'rgba(0,0,0,.35)'); for (let i = 0; i < 9; i++) { const a = i * TAU / 9; ell(c, Math.cos(a) * 24, 8 + Math.sin(a) * 9, 6, 4.5, i % 2 ? '#6e6a76' : '#827d8c'); }
+      c.strokeStyle = '#4a3020'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-15, 12); c.lineTo(15, 2); c.moveTo(15, 12); c.lineTo(-15, 2); c.moveTo(0, 14); c.lineTo(0, 0); c.stroke();
+      const h = 30 + 10 * f + Math.sin(t * 9) * 5; c.fillStyle = '#ff6a2a'; c.beginPath(); c.moveTo(-12, 6); c.quadraticCurveTo(-6, -h * 0.6, 0, -h); c.quadraticCurveTo(6, -h * 0.6, 12, 6); c.fill();
+      c.fillStyle = '#ffb347'; c.beginPath(); c.moveTo(-7, 6); c.quadraticCurveTo(0, -h * 0.7, 7, 6); c.fill(); c.fillStyle = '#fff2a8'; c.beginPath(); c.moveTo(-3, 6); c.quadraticCurveTo(0, -h * 0.35, 3, 6); c.fill();
+      if (f < 0.66) { c.strokeStyle = 'rgba(30,10,0,.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, 4); c.lineTo(-4, 9); c.lineTo(-8, 13); if (f < 0.33) { c.moveTo(8, 3); c.lineTo(3, 8); c.lineTo(9, 12); } c.stroke(); }
+      if (Math.random() < 0.3) parts.push({ x: e.x + rand(-8, 8), y: e.y - h * 0.6, vx: rand(-10, 10), vy: -rand(30, 60), life: 0.8, max: 0.8, color: '#ffb347', size: 2.5 });
+      break; }
     case 'brazier': ell(c, 0, 14, 20, 7, 'rgba(0,0,0,.35)'); c.fillStyle = '#6b6560'; rr(c, -18, -10, 36, 24, 5); c.fill(); if (e.state !== 'rest') { c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-12, -10); c.quadraticCurveTo(0, -42 - Math.sin(t * 9) * 6, 12, -10); c.fill(); c.fillStyle = '#ffe07a'; c.beginPath(); c.moveTo(-6, -10); c.quadraticCurveTo(0, -26, 6, -10); c.fill(); } break;
   }
   if (e.flash > 0) { c.globalAlpha = 0.5; circ(c, 0, -4, 18, '#fff'); c.globalAlpha = 1; }

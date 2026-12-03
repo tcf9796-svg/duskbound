@@ -60,7 +60,9 @@ const ET = {
   // boss arena objects (bosses.js): health and damage are set when they appear
   sapling: { r: 14, hp: 1, spd: 0, dmg: 0, xp: 0 }, orb: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }, vcore: { r: 16, hp: 1, spd: 0, dmg: 0, xp: 0 },
   pillar: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }, split: { r: 26, hp: 1, spd: 110, dmg: 0, xp: 0 }, mask: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 },
-  cage: { r: 24, hp: 1, spd: 0, dmg: 0, xp: 0 }, bind: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 }, rod: { r: 10, hp: 1, spd: 0, dmg: 0, xp: 0 }, brazier: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 }
+  cage: { r: 24, hp: 1, spd: 0, dmg: 0, xp: 0 }, bind: { r: 20, hp: 1, spd: 0, dmg: 0, xp: 0 }, rod: { r: 10, hp: 1, spd: 0, dmg: 0, xp: 0 }, brazier: { r: 18, hp: 1, spd: 0, dmg: 0, xp: 0 },
+  // enemy camps: a breakable campfire; breaking it calls out a big wave (CAMP in game.js)
+  campfire: { r: 24, hp: 160, spd: 0, dmg: 0, xp: 0 }
 };
 const TALENTS = [
   { id: 'keen', name: 'Keen Edge', desc: '+15% damage.', max: 5, f: p => p.dmgMul += 0.15 },

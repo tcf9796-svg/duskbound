@@ -173,9 +173,10 @@ function drawPoi(o) {
       c.fillStyle = '#7a3f3f'; c.beginPath(); c.moveTo(-26, -8); c.lineTo(0, -40); c.lineTo(26, -8); c.fill(); c.fillStyle = '#f3d48a'; c.beginPath(); c.moveTo(-9, -8); c.lineTo(0, -29); c.lineTo(9, -8); c.fill();
       c.fillStyle = '#4a3020'; c.fillRect(-22, -8, 44, 18); circ(c, 0, -14, 6, '#2a2233'); c.fillStyle = '#ffe07a'; c.fillRect(-3, -15, 2, 2); c.fillRect(1, -15, 2, 2);
       break;
-    case 'camp':
-      c.strokeStyle = '#4a3020'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-12, 8); c.lineTo(12, 0); c.moveTo(12, 8); c.lineTo(-12, 0); c.stroke();
-      c.fillStyle = '#ff8a3a'; c.beginPath(); c.moveTo(-8, 2); c.quadraticCurveTo(0, -26 - Math.sin(t * 9) * 5, 8, 2); c.fill(); c.fillStyle = '#ffe07a'; c.beginPath(); c.moveTo(-4, 2); c.quadraticCurveTo(0, -14 - Math.sin(t * 11) * 3, 4, 2); c.fill();
+    case 'camp': // the standing campfire is an enemy (drawSummon); the POI shows the ashes once it is broken
+      if (!o.used) break;
+      c.strokeStyle = '#2a2018'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(-14, 10); c.lineTo(14, 2); c.moveTo(14, 10); c.lineTo(-14, 2); c.stroke();
+      ell(c, 0, 8, 18, 6, 'rgba(60,55,60,.6)'); if (Math.random() < 0.08) parts.push({ x: o.x + rand(-6, 6), y: o.y, vx: rand(-6, 6), vy: -rand(15, 30), life: 1.6, max: 1.6, color: 'rgba(160,160,170,.5)', size: 4 });
       break;
   }
   c.restore();
